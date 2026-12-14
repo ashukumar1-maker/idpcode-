@@ -1,0 +1,286 @@
+{
+ "min_iou_cap_only": 0.757,
+ "min_iou_descender_aware": 0.957,
+ "rows": [
+  {
+   "descender_aware": false,
+   "height_ratio": 0.999,
+   "iou": 0.979,
+   "size": 8,
+   "width_ratio": 1.021
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.999,
+   "iou": 0.979,
+   "size": 8,
+   "width_ratio": 1.021
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.765,
+   "iou": 0.762,
+   "size": 8,
+   "width_ratio": 0.996
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.986,
+   "iou": 0.981,
+   "size": 8,
+   "width_ratio": 0.996
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.766,
+   "iou": 0.757,
+   "size": 8,
+   "width_ratio": 1.016
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.987,
+   "iou": 0.972,
+   "size": 8,
+   "width_ratio": 1.016
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.982,
+   "iou": 0.977,
+   "size": 8,
+   "width_ratio": 1.005
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.982,
+   "iou": 0.977,
+   "size": 8,
+   "width_ratio": 1.005
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.97,
+   "iou": 0.957,
+   "size": 8,
+   "width_ratio": 1.014
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.97,
+   "iou": 0.957,
+   "size": 8,
+   "width_ratio": 1.014
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.999,
+   "iou": 0.979,
+   "size": 10,
+   "width_ratio": 1.021
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.999,
+   "iou": 0.979,
+   "size": 10,
+   "width_ratio": 1.021
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.765,
+   "iou": 0.762,
+   "size": 10,
+   "width_ratio": 0.996
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.986,
+   "iou": 0.981,
+   "size": 10,
+   "width_ratio": 0.996
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.766,
+   "iou": 0.757,
+   "size": 10,
+   "width_ratio": 1.016
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.987,
+   "iou": 0.972,
+   "size": 10,
+   "width_ratio": 1.016
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.982,
+   "iou": 0.977,
+   "size": 10,
+   "width_ratio": 1.005
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.982,
+   "iou": 0.977,
+   "size": 10,
+   "width_ratio": 1.005
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.97,
+   "iou": 0.957,
+   "size": 10,
+   "width_ratio": 1.014
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.97,
+   "iou": 0.957,
+   "size": 10,
+   "width_ratio": 1.014
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.999,
+   "iou": 0.979,
+   "size": 12,
+   "width_ratio": 1.021
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.999,
+   "iou": 0.979,
+   "size": 12,
+   "width_ratio": 1.021
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.765,
+   "iou": 0.762,
+   "size": 12,
+   "width_ratio": 0.996
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.986,
+   "iou": 0.981,
+   "size": 12,
+   "width_ratio": 0.996
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.766,
+   "iou": 0.757,
+   "size": 12,
+   "width_ratio": 1.016
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.987,
+   "iou": 0.972,
+   "size": 12,
+   "width_ratio": 1.016
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.982,
+   "iou": 0.977,
+   "size": 12,
+   "width_ratio": 1.005
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.982,
+   "iou": 0.977,
+   "size": 12,
+   "width_ratio": 1.005
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.97,
+   "iou": 0.957,
+   "size": 12,
+   "width_ratio": 1.014
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.97,
+   "iou": 0.957,
+   "size": 12,
+   "width_ratio": 1.014
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.999,
+   "iou": 0.979,
+   "size": 18,
+   "width_ratio": 1.021
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.999,
+   "iou": 0.979,
+   "size": 18,
+   "width_ratio": 1.021
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.765,
+   "iou": 0.762,
+   "size": 18,
+   "width_ratio": 0.996
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.986,
+   "iou": 0.981,
+   "size": 18,
+   "width_ratio": 0.996
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.766,
+   "iou": 0.757,
+   "size": 18,
+   "width_ratio": 1.016
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.987,
+   "iou": 0.972,
+   "size": 18,
+   "width_ratio": 1.016
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.982,
+   "iou": 0.977,
+   "size": 18,
+   "width_ratio": 1.005
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.982,
+   "iou": 0.977,
+   "size": 18,
+   "width_ratio": 1.005
+  },
+  {
+   "descender_aware": false,
+   "height_ratio": 0.97,
+   "iou": 0.957,
+   "size": 18,
+   "width_ratio": 1.014
+  },
+  {
+   "descender_aware": true,
+   "height_ratio": 0.97,
+   "iou": 0.957,
+   "size": 18,
+   "width_ratio": 1.014
+  }
+ ]
+}

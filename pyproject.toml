@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "barcode-detector"
+version = "0.1.0"
+description = "Barcode detection with exact page coordinates (Azure Function + local validation UI)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "pypdfium2==5.15.2",
+  "zxing-cpp==3.2.0.post1",
+  "opencv-python-headless==5.1.0.95",
+  "numpy==2.5.4",
+]
+
+[project.optional-dependencies]
+azure = ["azure-functions==1.26.0"]
+dev = ["pytest==9.2.0", "jsonschema==4.26.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "src", "tests"]
+markers = ["real_data: needs the local sample PDFs (skipped when absent)"]

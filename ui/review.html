@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="bd-token" content="__TOKEN__">
+<title>Barcode Review</title>
+<link rel="stylesheet" href="/static/review.css">
+</head>
+<body>
+<header>
+  <a href="/ui" class="back">&larr; Simple test page</a>
+  <strong>Review and label</strong>
+  <label class="btn" id="chooseBtn">Choose PDF<input id="file" type="file" accept="application/pdf" hidden></label>
+  <span id="fileName" class="muted">no file chosen</span>
+  <button id="process" class="primary" disabled>Process</button>
+  <select id="zoom" title="Zoom">
+    <option value="0.6">60%</option><option value="0.8">80%</option>
+    <option value="1" selected>100%</option><option value="1.5">150%</option><option value="2">200%</option>
+    <option value="3">300%</option>
+  </select>
+  <span class="spacer"></span>
+  <span id="status" class="muted" role="status"></span>
+</header>
+<main>
+  <aside id="left">
+    <div id="summary" class="summary muted">Choose a PDF and click Process. Barcodes are marked on the pages automatically.</div>
+    <h2>Review</h2>
+    <div class="row">
+      <button id="addMode">Add box (a)</button>
+      <button id="delete">Delete selected</button>
+    </div>
+    <label>Type of selected / new box
+      <select id="typeSel"></select>
+    </label>
+    <div class="row">
+      <button id="save">Save labels</button>
+    </div>
+    <h2>Selected</h2>
+    <dl id="detail" class="detail"></dl>
+    <h2>Legend</h2>
+    <ul class="legend">
+      <li><span class="sw decoded"></span> decoded barcode</li>
+      <li><span class="sw undecoded"></span> located, not decoded</li>
+      <li><span class="sw other"></span> other (OCR/MICR line)</li>
+      <li><span class="sw added"></span> added by you</li>
+    </ul>
+    <p class="muted small">Click a box to select it. Everything stays on this machine. Saved labels hold page, type and coordinates only, never decoded text.</p>
+  </aside>
+  <section id="stage"><div id="empty" class="empty">Your PDF pages will appear here with the detected barcodes marked.</div></section>
+  <aside id="right"><h2>Detections</h2><ul id="items" class="items"></ul></aside>
+</main>
+<script src="/static/review.js"></script>
+</body>
+</html>

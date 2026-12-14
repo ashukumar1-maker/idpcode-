@@ -1,0 +1,42 @@
+{
+ "blank_page": {
+  "count": 0,
+  "text": ""
+ },
+ "image_only": {
+  "count": 0,
+  "text": ""
+ },
+ "image_plus_invisible_text": {
+  "count": 17,
+  "text": "ACCT 12345 HIDDEN"
+ },
+ "invisible_render_mode_3": {
+  "count": 17,
+  "text": "ACCT 12345 HIDDEN"
+ },
+ "nineteen_chars_one_line": {
+  "count": 19,
+  "text": "ABCDEFGHIJKLMNOPQRS"
+ },
+ "nineteen_non_space_in_twenty_chars": {
+  "count": 20,
+  "text": "ABCDEFGHI JKLMNOPQRS"
+ },
+ "spaces_only_20": {
+  "count": 1,
+  "text": " "
+ },
+ "twenty_chars_one_line": {
+  "count": 20,
+  "text": "ABCDEFGHIJKLMNOPQRST"
+ },
+ "two_short_lines_9_plus_8": {
+  "count": 19,
+  "text": "ABCDEFGHI\r\nABCDEFGH"
+ },
+ "white_fill": {
+  "count": 17,
+  "text": "ACCT 12345 HIDDEN"
+ }
+}

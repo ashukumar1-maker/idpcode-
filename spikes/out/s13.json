@@ -1,0 +1,32 @@
+[
+ {
+  "target_chars": 5000,
+  "count": 5008,
+  "text_len": 5008,
+  "count_chars_s": 0.0,
+  "get_text_range_s": 0.0001,
+  "charbox_x100_s": 0.0002,
+  "find_other_lines_s": 0.0599,
+  "other_status": "checked"
+ },
+ {
+  "target_chars": 50000,
+  "count": 50098,
+  "text_len": 50098,
+  "count_chars_s": 0.0,
+  "get_text_range_s": 0.0004,
+  "charbox_x100_s": 0.0002,
+  "find_other_lines_s": 0.6654,
+  "other_status": "checked"
+ },
+ {
+  "target_chars": 200000,
+  "count": 200398,
+  "text_len": 200398,
+  "count_chars_s": 0.0,
+  "get_text_range_s": 0.001,
+  "charbox_x100_s": 0.0002,
+  "find_other_lines_s": 2.8973,
+  "other_status": "checked"
+ }
+]

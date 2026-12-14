@@ -1,0 +1,34 @@
+{
+ "generated_newline": {
+  "count_equals_len": true,
+  "separator": "\\r\\n",
+  "separator_boxes_zero_size": true
+ },
+ "letter_box_height_pt_size12": 8.59,
+ "nbsp_kept_as_u00a0": true,
+ "space_box_height_pt": 0.012,
+ "special": {
+  "code_points": [
+   "0x41",
+   "0x1f600",
+   "0x42",
+   "0x66",
+   "0x69",
+   "0x43",
+   "0xad",
+   "0x44"
+  ],
+  "count": 9,
+  "len": 8,
+  "ligature_expands_to_two_chars_with_two_boxes": true,
+  "non_bmp_shifts_index_by_one": true,
+  "non_bmp_unit_boxes_height_pt": [
+   0.012,
+   0.012
+  ],
+  "soft_hyphen_box_height_pt": 0.012,
+  "soft_hyphen_kept": true
+ },
+ "tstar_separator": "\\r\\n",
+ "wide_gap_between_text_objects_inserts_space": true
+}

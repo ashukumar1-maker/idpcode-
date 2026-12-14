@@ -1,0 +1,18 @@
+{
+ "code_present_in_url": true,
+ "empty_query_url_gives_empty_map": true,
+ "params_collapses_repeats": true,
+ "params_keys": [
+  "code",
+  "foo",
+  "pii",
+  "pii_raw"
+ ],
+ "params_pii": "c",
+ "parse_qs_keeps_blank_pii_raw": true,
+ "parse_qs_pii": [
+  "a,b",
+  "c"
+ ],
+ "url_keeps_full_query": true
+}

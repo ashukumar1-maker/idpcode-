@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barcode Detector - QA test</title>
+<link rel="stylesheet" href="/ui?asset=qa.css">
+</head>
+<body>
+<div class="page">
+  <h1>Barcode Detector <span class="env">QA</span></h1>
+  <p class="lead">Upload a PDF. Every barcode is found and listed with its page and exact position.</p>
+  <p id="synthNotice" class="notice warn" role="note">QA use with synthetic or non-PII test files only. Do not upload real documents.</p>
+
+  <section class="card" id="inputCard">
+    <h2 class="card-title">Your PDF</h2>
+    <div class="step">
+      <span class="num">1</span>
+      <label for="key">Function key</label>
+      <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the function key (kept in this tab only)">
+    </div>
+    <p id="keyHint" class="muted">Needed on a deployed app. Local hosts (<code>func start</code>) do not check the key: leave this empty there. The key is sent only when this box is not empty.</p>
+    <div class="step">
+      <span class="num">2</span>
+      <label class="btn" for="file">Choose a PDF</label>
+      <input id="file" type="file" accept="application/pdf,.pdf" hidden>
+      <span id="fileName" class="muted">No file chosen</span>
+    </div>
+    <div class="step">
+      <label for="sasUrl">SAS URL (optional)</label>
+      <input id="sasUrl" type="password" autocomplete="off" spellcheck="false" placeholder="Paste a read-only SAS URL for a PDF blob, instead of choosing a file">
+    </div>
+    <p id="sasHelp" class="muted">Use a read-only, short-lived SAS for a synthetic file. It is sent once to this app, is not stored, is never shown here and clears after every Process. If filled, it is used instead of the chosen file.</p>
+  </section>
+
+  <section class="card" id="configCard" data-pii-config="__PII_CONFIG__">
+    <h2 class="card-title">Configure what to detect</h2>
+    <p id="barcodeOn" class="cfg-always"><strong>Barcodes</strong> &mdash; always on. Every barcode is found with its page and exact position.</p>
+    <p id="piiMsg" class="muted" role="status" aria-live="polite" hidden></p>
+    <fieldset id="piiSection" class="pii-section" hidden>
+      <legend>Personal information (PII) &mdash; optional</legend>
+      <p class="muted">Off unless you tick at least one type. Ticked types are sent with this request only and are not remembered.</p>
+      <div class="pii-actions">
+        <button type="button" id="piiAll">Select all</button>
+        <button type="button" id="piiNone">None</button>
+      </div>
+      <div id="piiTypes"></div>
+      <label class="pii-raw"><input id="piiRaw" type="checkbox" disabled> Return raw values (instead of masked)</label>
+      <p id="piiRawWarning" class="warn">Raw values are shown on this screen only and are never included in the JSON panel or download (decoded barcode text is blanked there too). Use synthetic files only. This box clears after every Process; change the ticked types to enable it again.</p>
+      <p id="piiLimits" class="muted"></p>
+    </fieldset>
+  </section>
+
+  <section class="card" id="runCard">
+    <div class="step">
+      <span class="num">3</span>
+      <button id="process" class="primary" disabled>Process</button>
+      <span id="progress" class="muted" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <section id="result" hidden>
+    <div id="banner" class="banner"></div>
+
+    <div class="legend">
+      <span><i class="chip decoded"></i>Decoded barcode</span>
+      <span><i class="chip undecoded"></i>Found, could not be read</span>
+      <span><i class="chip other"></i>Numeric line (OCR/MICR)</span>
+      <span id="piiLegend" hidden><i class="chip pii"></i>PII match <label class="pii-toggle"><input id="showPii" type="checkbox"> Show PII</label></span>
+      <label class="toggle"><input id="showOther" type="checkbox"> Show numeric lines</label>
+    </div>
+
+    <h2>Results</h2>
+    <div class="tablewrap">
+      <table id="table">
+        <thead><tr><th>#</th><th>Page</th><th>Type</th><th>Status</th><th>Text</th><th>Position x, y (pt)</th><th>Size w &times; h (pt)</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div id="piiResults" hidden>
+      <h2>PII matches</h2>
+      <p id="piiNote" class="warn"></p>
+      <div id="piiBanner" class="muted"></div>
+      <div class="tablewrap">
+        <table id="piiTable">
+          <thead><tr></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <h3 class="pii-h3">PII status per page</h3>
+      <ul id="piiPageStatus"></ul>
+    </div>
+
+    <div class="row">
+      <h2>Pages</h2>
+      <label class="size">Size
+        <select id="zoom"><option value="fit" selected>Fit to width</option><option value="large">Large</option></select>
+      </label>
+      <button id="download">Download JSON</button>
+    </div>
+    <p class="muted">Each page is shown as the real page picture with the detected boxes drawn over the page picture, in place.</p>
+    <div id="pages"></div>
+
+    <details class="raw"><summary>Raw JSON response</summary><pre id="raw"></pre></details>
+  </section>
+
+  <footer class="muted">The PDF is sent only to this app's <code>/api/detect</code> endpoint and is not stored. Use synthetic files only on QA.</footer>
+</div>
+<script src="/ui?asset=qa.js"></script>
+</body>
+</html>

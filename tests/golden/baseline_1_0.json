@@ -1,0 +1,623 @@
+{
+ "blank_page": {
+  "complete": true,
+  "page_count": 1,
+  "pages": [
+   {
+    "detections": [],
+    "height_pt": 1008.0,
+    "other_lines": "not_available",
+    "page": 1,
+    "raster_px": [
+     2175,
+     4200
+    ],
+    "render_dpi": 300.0,
+    "status": "ok",
+    "width_pt": 522.0
+   }
+  ],
+  "render_dpi": 300,
+  "schema_version": "1.0"
+ },
+ "code128_vector": {
+  "complete": true,
+  "page_count": 1,
+  "pages": [
+   {
+    "detections": [
+     {
+      "bbox_pt": {
+       "height": 48.24,
+       "width": 220.08,
+       "x": 99.84,
+       "y": 300.48
+      },
+      "bbox_px": {
+       "height": 201.0,
+       "width": 917.0,
+       "x": 416.0,
+       "y": 1252.0
+      },
+      "confidence": 0.9,
+      "decoded": true,
+      "page": 1,
+      "polygon_pt": [
+       [
+        99.84,
+        300.48
+       ],
+       [
+        319.92,
+        300.48
+       ],
+       [
+        319.92,
+        348.72
+       ],
+       [
+        99.84,
+        348.72
+       ]
+      ],
+      "polygon_px": [
+       [
+        416.0,
+        1252.0
+       ],
+       [
+        1333.0,
+        1252.0
+       ],
+       [
+        1333.0,
+        1453.0
+       ],
+       [
+        416.0,
+        1453.0
+       ]
+      ],
+      "source": "pass1",
+      "text": "VECTOR-128",
+      "text_b64": null,
+      "type": "code128"
+     }
+    ],
+    "height_pt": 1008.0,
+    "other_lines": "not_available",
+    "page": 1,
+    "raster_px": [
+     2175,
+     4200
+    ],
+    "render_dpi": 300.0,
+    "status": "ok",
+    "width_pt": 522.0
+   }
+  ],
+  "render_dpi": 300,
+  "schema_version": "1.0"
+ },
+ "datamatrix_small": {
+  "complete": true,
+  "page_count": 1,
+  "pages": [
+   {
+    "detections": [
+     {
+      "bbox_pt": {
+       "height": 36.0,
+       "width": 36.24,
+       "x": 99.84,
+       "y": 300.0
+      },
+      "bbox_px": {
+       "height": 150.0,
+       "width": 151.0,
+       "x": 416.0,
+       "y": 1250.0
+      },
+      "confidence": 0.9,
+      "decoded": true,
+      "page": 1,
+      "polygon_pt": [
+       [
+        99.84,
+        300.0
+       ],
+       [
+        136.08,
+        300.0
+       ],
+       [
+        136.08,
+        336.0
+       ],
+       [
+        99.84,
+        336.0
+       ]
+      ],
+      "polygon_px": [
+       [
+        416.0,
+        1250.0
+       ],
+       [
+        567.0,
+        1250.0
+       ],
+       [
+        567.0,
+        1400.0
+       ],
+       [
+        416.0,
+        1400.0
+       ]
+      ],
+      "source": "pass1",
+      "text": "DM-SMALL-1",
+      "text_b64": null,
+      "type": "datamatrix"
+     }
+    ],
+    "height_pt": 1008.0,
+    "other_lines": "not_available",
+    "page": 1,
+    "raster_px": [
+     2175,
+     4200
+    ],
+    "render_dpi": 300.0,
+    "status": "ok",
+    "width_pt": 522.0
+   }
+  ],
+  "render_dpi": 300,
+  "schema_version": "1.0"
+ },
+ "multi_page_mixed": {
+  "complete": true,
+  "page_count": 3,
+  "pages": [
+   {
+    "detections": [],
+    "height_pt": 1008.0,
+    "other_lines": "checked",
+    "page": 1,
+    "raster_px": [
+     2175,
+     4200
+    ],
+    "render_dpi": 300.0,
+    "status": "ok",
+    "width_pt": 522.0
+   },
+   {
+    "detections": [
+     {
+      "bbox_pt": {
+       "height": 90.0,
+       "width": 90.24,
+       "x": 99.84,
+       "y": 300.0
+      },
+      "bbox_px": {
+       "height": 375.0,
+       "width": 376.0,
+       "x": 416.0,
+       "y": 1250.0
+      },
+      "confidence": 0.9,
+      "decoded": true,
+      "page": 2,
+      "polygon_pt": [
+       [
+        99.84,
+        300.0
+       ],
+       [
+        190.08,
+        300.0
+       ],
+       [
+        190.08,
+        390.0
+       ],
+       [
+        99.84,
+        390.0
+       ]
+      ],
+      "polygon_px": [
+       [
+        416.0,
+        1250.0
+       ],
+       [
+        792.0,
+        1250.0
+       ],
+       [
+        792.0,
+        1625.0
+       ],
+       [
+        416.0,
+        1625.0
+       ]
+      ],
+      "source": "pass1",
+      "text": "MIXED-PAGE-2",
+      "text_b64": null,
+      "type": "qr"
+     }
+    ],
+    "height_pt": 1008.0,
+    "other_lines": "not_available",
+    "page": 2,
+    "raster_px": [
+     2175,
+     4200
+    ],
+    "render_dpi": 300.0,
+    "status": "ok",
+    "width_pt": 522.0
+   },
+   {
+    "detections": [],
+    "height_pt": 1008.0,
+    "other_lines": "not_available",
+    "page": 3,
+    "raster_px": [
+     2175,
+     4200
+    ],
+    "render_dpi": 300.0,
+    "status": "ok",
+    "width_pt": 522.0
+   }
+  ],
+  "render_dpi": 300,
+  "schema_version": "1.0"
+ },
+ "other_line_ocrb": {
+  "complete": true,
+  "page_count": 1,
+  "pages": [
+   {
+    "detections": [
+     {
+      "bbox_pt": {
+       "height": 8.62,
+       "width": 197.12,
+       "x": 100.5,
+       "y": 703.5
+      },
+      "bbox_px": {
+       "height": 36.0,
+       "width": 821.3,
+       "x": 418.8,
+       "y": 2931.2
+      },
+      "confidence": 0.5,
+      "decoded": false,
+      "page": 1,
+      "polygon_pt": [
+       [
+        100.5,
+        703.5
+       ],
+       [
+        297.62,
+        703.5
+       ],
+       [
+        297.62,
+        712.12
+       ],
+       [
+        100.5,
+        712.12
+       ]
+      ],
+      "polygon_px": [
+       [
+        418.8,
+        2931.2
+       ],
+       [
+        1240.1,
+        2931.2
+       ],
+       [
+        1240.1,
+        2967.2
+       ],
+       [
+        418.8,
+        2967.2
+       ]
+      ],
+      "source": "textlayer",
+      "text": null,
+      "text_b64": null,
+      "type": "other"
+     }
+    ],
+    "height_pt": 1008.0,
+    "other_lines": "checked",
+    "page": 1,
+    "raster_px": [
+     2175,
+     4200
+    ],
+    "render_dpi": 300.0,
+    "status": "ok",
+    "width_pt": 522.0
+   }
+  ],
+  "render_dpi": 300,
+  "schema_version": "1.0"
+ },
+ "pdf417": {
+  "complete": true,
+  "page_count": 1,
+  "pages": [
+   {
+    "detections": [
+     {
+      "bbox_pt": {
+       "height": 59.76,
+       "width": 200.16,
+       "x": 99.84,
+       "y": 300.0
+      },
+      "bbox_px": {
+       "height": 249.0,
+       "width": 834.0,
+       "x": 416.0,
+       "y": 1250.0
+      },
+      "confidence": 0.93,
+      "decoded": true,
+      "page": 1,
+      "polygon_pt": [
+       [
+        99.84,
+        300.0
+       ],
+       [
+        300.0,
+        300.0
+       ],
+       [
+        300.0,
+        359.76
+       ],
+       [
+        99.84,
+        359.76
+       ]
+      ],
+      "polygon_px": [
+       [
+        416.0,
+        1250.0
+       ],
+       [
+        1250.0,
+        1250.0
+       ],
+       [
+        1250.0,
+        1499.0
+       ],
+       [
+        416.0,
+        1499.0
+       ]
+      ],
+      "source": "pass1",
+      "text": "PDF417-TEST-0001",
+      "text_b64": null,
+      "type": "pdf417"
+     }
+    ],
+    "height_pt": 1008.0,
+    "other_lines": "not_available",
+    "page": 1,
+    "raster_px": [
+     2175,
+     4200
+    ],
+    "render_dpi": 300.0,
+    "status": "ok",
+    "width_pt": 522.0
+   }
+  ],
+  "render_dpi": 300,
+  "schema_version": "1.0"
+ },
+ "plain_text_page": {
+  "complete": true,
+  "page_count": 1,
+  "pages": [
+   {
+    "detections": [],
+    "height_pt": 1008.0,
+    "other_lines": "checked",
+    "page": 1,
+    "raster_px": [
+     2175,
+     4200
+    ],
+    "render_dpi": 300.0,
+    "status": "ok",
+    "width_pt": 522.0
+   }
+  ],
+  "render_dpi": 300,
+  "schema_version": "1.0"
+ },
+ "qr_image": {
+  "complete": true,
+  "page_count": 1,
+  "pages": [
+   {
+    "detections": [
+     {
+      "bbox_pt": {
+       "height": 90.0,
+       "width": 90.48,
+       "x": 99.84,
+       "y": 300.0
+      },
+      "bbox_px": {
+       "height": 375.0,
+       "width": 377.0,
+       "x": 416.0,
+       "y": 1250.0
+      },
+      "confidence": 0.9,
+      "decoded": true,
+      "page": 1,
+      "polygon_pt": [
+       [
+        99.84,
+        300.0
+       ],
+       [
+        190.08,
+        300.0
+       ],
+       [
+        190.32,
+        390.0
+       ],
+       [
+        99.84,
+        390.0
+       ]
+      ],
+      "polygon_px": [
+       [
+        416.0,
+        1250.0
+       ],
+       [
+        792.0,
+        1250.0
+       ],
+       [
+        793.0,
+        1625.0
+       ],
+       [
+        416.0,
+        1625.0
+       ]
+      ],
+      "source": "pass1",
+      "text": "https://example.test/a",
+      "text_b64": null,
+      "type": "qr"
+     }
+    ],
+    "height_pt": 1008.0,
+    "other_lines": "not_available",
+    "page": 1,
+    "raster_px": [
+     2175,
+     4200
+    ],
+    "render_dpi": 300.0,
+    "status": "ok",
+    "width_pt": 522.0
+   }
+  ],
+  "render_dpi": 300,
+  "schema_version": "1.0"
+ },
+ "qr_rotated_90": {
+  "complete": true,
+  "page_count": 1,
+  "pages": [
+   {
+    "detections": [
+     {
+      "bbox_pt": {
+       "height": 90.24,
+       "width": 90.0,
+       "x": 618.0,
+       "y": 99.84
+      },
+      "bbox_px": {
+       "height": 376.0,
+       "width": 375.0,
+       "x": 2575.0,
+       "y": 416.0
+      },
+      "confidence": 0.9,
+      "decoded": true,
+      "page": 1,
+      "polygon_pt": [
+       [
+        708.0,
+        99.84
+       ],
+       [
+        708.0,
+        190.08
+       ],
+       [
+        618.0,
+        190.08
+       ],
+       [
+        618.0,
+        99.84
+       ]
+      ],
+      "polygon_px": [
+       [
+        2950.0,
+        416.0
+       ],
+       [
+        2950.0,
+        792.0
+       ],
+       [
+        2575.0,
+        792.0
+       ],
+       [
+        2575.0,
+        416.0
+       ]
+      ],
+      "source": "pass1",
+      "text": "ROTATED-90",
+      "text_b64": null,
+      "type": "qr"
+     }
+    ],
+    "height_pt": 522.0,
+    "other_lines": "not_available",
+    "page": 1,
+    "raster_px": [
+     4200,
+     2175
+    ],
+    "render_dpi": 300.0,
+    "status": "ok",
+    "width_pt": 1008.0
+   }
+  ],
+  "render_dpi": 300,
+  "schema_version": "1.0"
+ }
+}

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="bd-token" content="__TOKEN__">
+<title>Barcode Detector</title>
+<link rel="stylesheet" href="/static/simple.css">
+</head>
+<body>
+<div class="page">
+  <h1>Barcode Detector</h1>
+  <p class="lead">Upload a PDF. Every barcode is found and marked on the page, with its exact position.</p>
+
+  <section class="card">
+    <div class="step">
+      <span class="num">1</span>
+      <label class="btn" for="file">Choose a PDF</label>
+      <input id="file" type="file" accept="application/pdf,.pdf" hidden>
+      <span id="fileName" class="muted">No file chosen</span>
+    </div>
+    <div class="step">
+      <span class="num">2</span>
+      <button id="process" class="primary" disabled>Process</button>
+      <span id="progress" class="muted" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <section id="result" hidden>
+    <div id="banner" class="banner"></div>
+
+    <div class="legend">
+      <span><i class="chip decoded"></i>Decoded barcode</span>
+      <span><i class="chip undecoded"></i>Found, could not be read</span>
+      <span><i class="chip other"></i>Numeric line (OCR/MICR)</span>
+      <label class="toggle"><input id="showOther" type="checkbox" checked> Show numeric lines</label>
+    </div>
+
+    <h2>Results</h2>
+    <div class="tablewrap">
+      <table id="table">
+        <thead><tr><th>#</th><th>Page</th><th>Type</th><th>Status</th><th>Text</th><th>Position x, y (pt)</th><th>Size w &times; h (pt)</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="row">
+      <h2>Pages</h2>
+      <label class="size">Size
+        <select id="zoom"><option value="fit" selected>Fit to width</option><option value="large">Large</option><option value="actual">Actual size</option></select>
+      </label>
+      <button id="download">Download JSON</button>
+    </div>
+    <div id="pages"></div>
+
+    <details class="raw"><summary>Raw JSON response</summary><pre id="raw"></pre></details>
+  </section>
+
+  <section class="card api">
+    <details>
+      <summary>Use the API directly</summary>
+      <p>Send the PDF as the raw request body:</p>
+      <pre>curl -X POST --data-binary "@your.pdf" -H "Content-Type: application/pdf" http://localhost:7071/api/detect</pre>
+      <p class="muted">Positions are in PDF points (1/72 inch) from the top-left corner of the page. Each result also has a 4-corner polygon.</p>
+    </details>
+  </section>
+
+  <footer class="muted">Everything runs on this computer; nothing is uploaded anywhere. &middot; <a href="/review">Advanced: review and label tool</a></footer>
+</div>
+<script src="/static/simple.js"></script>
+</body>
+</html>

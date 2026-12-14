@@ -1,0 +1,47 @@
+# PII guard: the sample statements contain consumer PII and must never be committed
+# (decision recorded in docs/prd-barcode-detector.md, section A3 / OQ-5).
+# NOTE: ignore rules stop only `git add`, not `git add -f`, OneDrive sync or copying.
+Sample data/
+*.pdf
+
+# Page dumps and image renderings (may contain PII)
+*.png
+*.jpg
+*.jpeg
+*.tif
+*.tiff
+*.bmp
+
+# Ground truth, manifests and benchmark outputs stay local until Compliance signs off (OQ-5)
+ground-truth/
+benchmark-output/
+manifest*.json
+data/
+
+# Logs and crash dumps
+*.log
+*.dmp
+
+# Local Claude settings
+.claude/settings.local.json
+
+# Secrets and local runtime config
+local.settings.json
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+
+# Python and tooling
+__pycache__/
+*.pyc
+.venv/
+.python_packages/
+*.egg-info/
+.pytest_cache/
+junit*.xml
+.coverage
+
+# Sample statements (consumer PII), all sub-folders: never commit
+/Sample data/

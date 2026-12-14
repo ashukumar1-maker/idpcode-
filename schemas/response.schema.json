@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:barcode-detector:response:1.1",
+  "title": "Barcode Detector responses, schema_version 1.1",
+  "description": "Single source of truth for the response shapes. Tests only: this file is not shipped (.funcignore). Any edit needs a new schema_version and a new pinned hash in tests/test_pii_schema.py.",
+  "oneOf": [
+    {"$ref": "#/$defs/detectResponse"},
+    {"$ref": "#/$defs/errorBody"},
+    {"$ref": "#/$defs/typesPayload"}
+  ],
+  "$defs": {
+    "point": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+    "polygon": {"type": "array", "items": {"$ref": "#/$defs/point"}, "minItems": 4, "maxItems": 4},
+    "bbox": {
+      "type": "object",
+      "properties": {
+        "x": {"type": "number"}, "y": {"type": "number"},
+        "width": {"type": "number", "minimum": 0}, "height": {"type": "number", "minimum": 0}
+      },
+      "required": ["x", "y", "width", "height"],
+      "additionalProperties": false
+    },
+    "piiType": {
+      "enum": ["account_number", "bank_loan_number", "ssn_tax_id", "payment_card", "routing_number", "iban", "phone",
+               "email", "date_of_birth", "drivers_license", "passport", "postal_code", "street_address", "person_name"]
+    },
+    "detection": {
+      "type": "object",
+      "properties": {
+        "page": {"type": "integer", "minimum": 1},
+        "type": {"type": "string"},
+        "polygon_pt": {"$ref": "#/$defs/polygon"},
+        "bbox_pt": {"$ref": "#/$defs/bbox"},
+        "polygon_px": {"$ref": "#/$defs/polygon"},
+        "bbox_px": {"$ref": "#/$defs/bbox"},
+        "decoded": {"type": "boolean"},
+        "text": {"type": ["string", "null"]},
+        "text_b64": {"type": ["string", "null"]},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "source": {"type": "string"}
+      },
+      "required": ["page", "type", "polygon_pt", "bbox_pt", "polygon_px", "bbox_px", "decoded", "text", "text_b64",
+                   "confidence", "source"],
+      "additionalProperties": false
+    },
+    "piiMatch": {
+      "type": "object",
+      "properties": {
+        "page": {"type": "integer", "minimum": 1},
+        "pii_type": {"$ref": "#/$defs/piiType"},
+        "polygon_pt": {"$ref": "#/$defs/polygon"},
+        "bbox_pt": {"$ref": "#/$defs/bbox"},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "evidence": {"type": "array", "items": {"enum": ["pattern", "checksum", "keyword", "context"]},
+                     "minItems": 1, "uniqueItems": true},
+        "value_masked": {"type": "string"},
+        "source": {"const": "textlayer"},
+        "value": {"type": "string"}
+      },
+      "required": ["page", "pii_type", "polygon_pt", "bbox_pt", "confidence", "evidence", "value_masked", "source"],
+      "additionalProperties": false
+    },
+    "piiPage": {
+      "oneOf": [
+        {"type": "object", "properties": {"status": {"enum": ["not_requested", "not_available"]}},
+         "required": ["status"], "additionalProperties": false},
+        {"type": "object",
+         "properties": {"status": {"const": "checked"}, "matches": {"type": "array", "items": {"$ref": "#/$defs/piiMatch"}}},
+         "required": ["status", "matches"], "additionalProperties": false},
+        {"type": "object",
+         "properties": {"status": {"const": "error"}, "error_code": {"enum": ["pii_failed", "pii_limit_exceeded"]}},
+         "required": ["status", "error_code"], "additionalProperties": false}
+      ]
+    },
+    "pageOk": {
+      "type": "object",
+      "properties": {
+        "page": {"type": "integer", "minimum": 1},
+        "status": {"const": "ok"},
+        "width_pt": {"type": "number"}, "height_pt": {"type": "number"}, "render_dpi": {"type": "number"},
+        "raster_px": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2},
+        "other_lines": {"enum": ["checked", "not_available"]},
+        "elapsed_s": {"type": "number"},
+        "detections": {"type": "array", "items": {"$ref": "#/$defs/detection"}},
+        "pii": {"$ref": "#/$defs/piiPage"}
+      },
+      "required": ["page", "status", "width_pt", "height_pt", "render_dpi", "raster_px", "other_lines", "elapsed_s",
+                   "detections", "pii"],
+      "additionalProperties": false
+    },
+    "pageError": {
+      "type": "object",
+      "properties": {
+        "page": {"type": "integer", "minimum": 1},
+        "status": {"const": "error"},
+        "error_code": {"type": "string"},
+        "detections": {"type": "array", "maxItems": 0},
+        "other_lines": {"const": "not_available"},
+        "elapsed_s": {"type": "number"}
+      },
+      "required": ["page", "status", "error_code", "detections", "other_lines", "elapsed_s"],
+      "additionalProperties": false
+    },
+    "pageNotProcessed": {
+      "type": "object",
+      "properties": {
+        "page": {"type": "integer", "minimum": 1},
+        "status": {"const": "not_processed"},
+        "detections": {"type": "array", "maxItems": 0},
+        "other_lines": {"const": "not_available"}
+      },
+      "required": ["page", "status", "detections", "other_lines"],
+      "additionalProperties": false
+    },
+    "piiTop": {
+      "type": "object",
+      "properties": {
+        "requested_types": {"type": "array", "items": {"$ref": "#/$defs/piiType"}, "uniqueItems": true},
+        "raw_values": {"type": "boolean"},
+        "ruleset_version": {"type": "string", "minLength": 1}
+      },
+      "required": ["requested_types", "raw_values", "ruleset_version"],
+      "additionalProperties": false
+    },
+    "detectResponse": {
+      "type": "object",
+      "properties": {
+        "schema_version": {"const": "1.1"},
+        "page_count": {"type": "integer", "minimum": 1},
+        "complete": {"type": "boolean"},
+        "render_dpi": {"type": "number"},
+        "elapsed_s": {"type": "number"},
+        "pii": {"$ref": "#/$defs/piiTop"},
+        "pages": {
+          "type": "array", "minItems": 1,
+          "items": {"oneOf": [{"$ref": "#/$defs/pageOk"}, {"$ref": "#/$defs/pageError"},
+                              {"$ref": "#/$defs/pageNotProcessed"}]}
+        }
+      },
+      "required": ["schema_version", "page_count", "complete", "render_dpi", "elapsed_s", "pii", "pages"],
+      "additionalProperties": false
+    },
+    "errorBody": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {"enum": ["empty_body", "too_large", "too_many_pages", "invalid_pdf", "unsupported_media_type",
+                              "deadline_exceeded", "internal_error", "invalid_pii_type", "invalid_pii_option",
+                              "pii_raw_requires_type", "pii_not_enabled"]},
+            "message": {"type": "string", "minLength": 1}
+          },
+          "required": ["code", "message"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["error"],
+      "additionalProperties": false
+    },
+    "typesPayload": {
+      "type": "object",
+      "properties": {
+        "schema_version": {"const": "1.1"},
+        "ruleset_version": {"type": "string", "minLength": 1},
+        "limitations": {"type": "string", "minLength": 1},
+        "types": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {"$ref": "#/$defs/piiType"},
+              "label": {"type": "string", "minLength": 1},
+              "locale": {"enum": ["US", "INTL"]},
+              "recall": {"enum": ["higher", "medium", "lower"]},
+              "requires_keyword": {"type": "boolean"}
+            },
+            "required": ["id", "label", "locale", "recall", "requires_keyword"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["schema_version", "ruleset_version", "limitations", "types"],
+      "additionalProperties": false
+    }
+  }
+}

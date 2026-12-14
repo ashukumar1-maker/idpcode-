@@ -1,0 +1,29 @@
+.git*
+.vscode
+.claude
+.venv
+.pytest_cache
+__pycache__
+*.pyc
+tests
+spikes
+docs
+ui
+scripts
+Sample data
+ground-truth
+benchmark-output
+local.settings.json
+run_ui.cmd
+run_func.cmd
+README.md
+DEPLOYMENT.md
+pyproject.toml
+schemas
+*.pdf
+*.egg-info
+build
+dist
+*.log
+Sample data/
+/Sample data
