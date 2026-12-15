@@ -1,0 +1,9 @@
+.git*
+.vscode
+.venv
+__pycache__
+*.pyc
+local.settings.json
+*.pdf
+*.log
+*.example

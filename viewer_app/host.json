@@ -1,0 +1,11 @@
+{
+  "version": "2.0",
+  "functionTimeout": "00:09:30",
+  "logging": {
+    "logLevel": { "default": "Warning", "Function": "Information", "Host.Results": "Information", "barcode_detector": "Information" },
+    "applicationInsights": { "samplingSettings": { "isEnabled": true }, "enableDependencyTracking": false }
+  },
+  "extensions": {
+    "http": { "routePrefix": "", "maxConcurrentRequests": 2, "maxOutstandingRequests": 20 }
+  }
+}

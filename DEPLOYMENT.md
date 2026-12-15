@@ -7,16 +7,37 @@ explicit go-ahead from the owner (the approved plan has Azure deployment out of 
 
 `function_app.py`, `host.json`, `requirements.txt`, `qa_ui/` (3 static files, served only with `BD_ENABLE_QA_PAGE=1`) and
 `src/barcode_detector/` (including the `pii/` package, `textlayer.py`, `sensitive.py`, `adapters/fetch_url.py`, and the
-image-output modules `output.py` and `overlay.py`): 35 files in total (33 before the image output, 32 before FR-26 added `adapters/fetch_url.py`) as measured by
+image-output modules `output.py` and `overlay.py`, and `adapters/storage.py` for the Azure Storage source): 36 files in total (35 before the Azure Storage source, 33 before the image output, 32 before FR-26 added `adapters/fetch_url.py`) as measured by
 `scripts/package_check.py`. `.funcignore` keeps tests, docs, the local UI (`ui/`), `schemas/`, sample data, ground-truth
 labels, `local.settings.json` and virtual environments out. Verify with
 `python scripts/package_check.py` (builds the package from a clean folder, calls the function, checks nothing else ships).
 
-Routes (exactly three; `docs/change-endpoints-and-render.md`): `POST /api/detect` (function key; optional query options `pii`, `pii_raw`,
-and `output`, `page`, `dpi`, below), `GET /api/health` (anonymous, returns no document data) and `GET /ui` (anonymous, **only** with
-`BD_ENABLE_QA_PAGE=1`, otherwise 404). There is no `GET /api/pii-types`, no `/review`, no `/static/*` and no `/api/ui/*` any
+Routes (`docs/change-endpoints-and-render.md`, plus the Azure Storage source below): `POST /api/detect` (function key; optional query options `pii`, `pii_raw`,
+and `output`, `page`, `dpi`, below), `GET /api/health` (anonymous, returns no document data), `GET /ui` (anonymous, **only** with
+`BD_ENABLE_QA_PAGE=1`, otherwise 404), `GET /api/storage/files` and `POST /api/storage/detect?name=<blob>` (function key; 404
+`storage_not_configured` unless `BD_STORAGE_CONNECTION_STRING` is set). There is no `GET /api/pii-types`, no `/review`, no `/static/*` and no `/api/ui/*` any
 more, and `BD_ENABLE_UI` has no effect on the Function host. The local labelling/review tool is started with `run_ui.cmd`
 (not deployed).
+
+**Azure Storage source (both apps; off unless `BD_STORAGE_CONNECTION_STRING` is set).** The app lists the `.pdf` blobs of one
+container (`BD_STORAGE_CONTAINER`, optional folder `BD_STORAGE_PREFIX`) and processes one on request; the connection string
+stays on the server (never sent to the browser, never logged; blob names and contents are not logged either).
+- Detect app: `GET /api/storage/files` returns `{container, prefix, refresh_s, truncated, files: [{name, size, last_modified}]}`
+  (newest first, at most 5000). `POST /api/storage/detect?name=<blob>` (empty body) downloads that blob and answers exactly like
+  `/api/detect` (same `pii`, `pii_raw`, `output`, `page`, `dpi`, `images` options). The `/ui` page has an "Or a PDF from Azure
+  Storage" list with a **Refresh** button and re-lists the container every `BD_STORAGE_REFRESH_S` seconds (default 300 = 5 min)
+  while it is open.
+- Viewer app (`viewer_app/`): the same `GET /api/storage/files`; `/api/process` and `/api/redact` accept `?blob=<name>` with an
+  empty body. `/viewer` shows an "Azure Storage" panel (Refresh button, last refresh time, countdown to the next automatic refresh);
+  the blobs appear in the file list and are processed when clicked or with "Process all files". A blob that changes in storage
+  goes back to "Not processed"; one that is removed leaves the list. `/api/health` reports `"storage": true|false`.
+- Names are checked (must be under the prefix, end in `.pdf`, no `..` / `\` / empty segments, at most 1024 characters) and the
+  size is checked before download against `BD_MAX_BYTES`. Errors: 400 `invalid_blob_name` / `ambiguous_input` (viewer: body and
+  `blob` together), 404 `storage_not_configured` / `blob_not_found`, 413 `too_large`, 502 `storage_error`, 500
+  `storage_not_configured` (connection string set but no container).
+- Use a dedicated storage account or container for these PDFs and store the connection string as a **Key Vault reference**
+  (`@Microsoft.KeyVault(SecretUri=https://<vault>.vault.azure.net/secrets/<name>/)`), not in plain text. Synthetic files only on
+  QA until the Entra + network gate below is met.
 
 **Image output.** `POST /api/detect?output=image&page=1&dpi=110` returns `image/png` (the page with the detected areas drawn:
 boxes and numbers only, never decoded text or PII values) instead of JSON; `page` is 1..page count, `dpi` 40..200. Errors stay
@@ -92,8 +113,60 @@ a function-key holder can make the service fetch any allow-listed blob they hold
 | `BD_DEADLINE_S` | `180` (must stay below the 230 s platform limit) |
 | `BD_MAX_PAGES` / `BD_MAX_BYTES` | `20` / `26214400` (defaults) |
 | `BD_BLIND_TILES` | unset (`1` adds a slow thorough pass for very small or faint codes) |
+| `BD_STORAGE_CONNECTION_STRING` | unset = Azure Storage source off. Set to a Key Vault reference holding the storage connection string |
+| `BD_STORAGE_CONTAINER` | the container with the PDFs (required when the connection string is set) |
+| `BD_STORAGE_PREFIX` | optional folder inside the container, e.g. `incoming/` |
+| `BD_STORAGE_REFRESH_S` | `300` (default; how often the open page re-lists the container, minimum 30) |
+| `BD_VIEWER_MAX_DPI` / `BD_VIEWER_DEFAULT_DPI` | viewer app only: `300` / `150` (defaults) |
+
+Templates with every setting: `local.settings.json.example` (detect app) and `viewer_app/local.settings.json.example`
+(copy to `local.settings.json` for `func start`; that file is git- and deploy-ignored).
 
 ## Deploy (only when authorised)
+
+### 1. Create the Function Apps (once)
+
+```powershell
+$rg = "<resource-group>"; $loc = "eastus"; $sa = "<hoststorageaccount>"
+az group create -n $rg -l $loc
+az storage account create -n $sa -g $rg -l $loc --sku Standard_LRS     # the Functions host's own storage
+# Detect app and viewer app: Flex Consumption, Linux, Python 3.12
+az functionapp create -n <app-name>    -g $rg -s $sa --flexconsumption-location $loc --runtime python --runtime-version 3.12 --instance-memory 2048
+az functionapp create -n <viewer-name> -g $rg -s $sa --flexconsumption-location $loc --runtime python --runtime-version 3.12 --instance-memory 2048
+```
+
+### 2. Settings (Azure Storage source + the usual BD_* settings)
+
+```powershell
+# Connection string in Key Vault, referenced from the app (give the app's managed identity "Key Vault Secrets User").
+az keyvault secret set --vault-name <vault> -n bd-storage-conn --value "<storage connection string>"
+foreach ($app in "<app-name>", "<viewer-name>") {
+  az functionapp identity assign -n $app -g $rg
+  az functionapp config appsettings set -n $app -g $rg --settings `
+    "BD_STORAGE_CONNECTION_STRING=@Microsoft.KeyVault(SecretUri=https://<vault>.vault.azure.net/secrets/bd-storage-conn/)" `
+    "BD_STORAGE_CONTAINER=<container>" "BD_STORAGE_PREFIX=" "BD_STORAGE_REFRESH_S=300" "BD_PREWARM=1"
+}
+az functionapp config appsettings set -n <app-name> -g $rg --settings "BD_ENABLE_QA_PAGE=1"   # QA app only
+```
+
+### 3. Publish
+
+```powershell
+# Detect app (from the repository root; .funcignore keeps tests, docs, viewer_app and samples out)
+func azure functionapp publish <app-name> --python --build remote
+# Viewer app: build the self-contained package, then publish it
+python scripts/build_viewer_package.py --check
+Push-Location dist/viewer_app; func azure functionapp publish <viewer-name> --python --build remote; Pop-Location
+```
+
+### 4. Verify
+
+```powershell
+python scripts/smoke_test.py --url https://<app-name>.azurewebsites.net --key <function key> --storage   # --storage: BD_STORAGE_* set
+# Viewer: open https://<viewer-name>.azurewebsites.net/viewer, paste the function key; the Azure Storage panel lists the PDFs
+```
+
+Further smoke-test variants (QA app):
 
 ```powershell
 func azure functionapp publish <app-name> --python --build remote
@@ -112,6 +185,10 @@ schema 1.1, a clean 422 for bad input, the `output=image` picture (PNG, and the 
 the QA page and its two assets at `/ui`; pass `--pii` when `BD_ENABLE_PII=1`, otherwise it expects PII to be refused with 400
 `pii_not_enabled`). The PII checks use a generated synthetic PDF and print check names only. The "refused without a key"
 checks are meaningful only against Azure (Core Tools does not enforce keys locally).
+
+**Rollback of the Azure Storage source.** Delete (or unset) `BD_STORAGE_CONNECTION_STRING` and restart: the storage routes return
+404 `storage_not_configured`, the pages show "Could not list Azure Storage" and uploads keep working. Rotate the storage key if
+the connection string may have leaked.
 
 **Rollback of URL input.** Delete (or unset) `BD_ENABLE_URL_INPUT` on the QA app and restart: JSON/URL requests return 400
 `url_input_not_enabled` at once and raw-PDF uploads are unaffected. Revoke or let the test SAS expire.

@@ -27,3 +27,6 @@ dist
 *.log
 Sample data/
 /Sample data
+viewer_app
+out
+*.example

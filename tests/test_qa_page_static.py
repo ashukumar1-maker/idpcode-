@@ -167,11 +167,20 @@ def test_wrapper_css_sizes_the_picture_to_the_width_and_overlay_fills_it():
     assert ".blank-note" in CSS
 
 
-def test_the_only_request_is_post_detect_and_the_key_is_a_header_sent_only_when_typed():
-    assert JS.count("fetch(") == 1 and JS.count('"x-functions-key"') == 1
+def test_the_only_requests_are_post_detect_and_the_storage_list_and_the_key_is_a_header_sent_only_when_typed():
+    assert JS.count("fetch(") == 2 and JS.count('"x-functions-key"') == 2
     body = _function_body("detect")
     assert re.search(r'if \(key\) headers\["x-functions-key"\] = key;', body)           # only when the box is non-empty
-    assert "query" in body and 'fetch("/api/detect" + (query || "")' in JS
+    assert "query" in body and 'fetch((path || "/api/detect") + (query || "")' in JS
+    listing = _function_body("listStorage")
+    assert re.search(r'if \(key\) headers\["x-functions-key"\] = key;', listing)
+    assert 'fetch("/api/storage/files", { headers })' in listing
+
+
+def test_storage_blob_is_processed_through_the_storage_detect_route_and_list_refreshes():
+    assert 'detect(null, query + "&name=" + encodeURIComponent(blobName), null, "/api/storage/detect")' in JS
+    assert '$("blobRefresh").onclick = listStorage' in JS and "refreshS * 1000" in JS
+    assert re.search(r'<select id="blob">', HTML) and 'id="blobRefresh"' in HTML and 'id="storageStatus"' in HTML
 
 
 def test_no_free_text_pii_input():
@@ -193,10 +202,10 @@ def test_sas_field_is_an_optional_password_input_with_a_label_and_no_default_val
     assert not re.search(r'<input[^>]*id="sasUrl"[^>]*type="(text|url|search)"', HTML)
 
 
-def test_process_button_needs_only_a_file_or_a_sas_url_not_a_key():
-    assert re.search(r'function refresh\(\) \{ \$\("process"\)\.disabled = !\(file \|\| sasValue\(\)\); \}', JS)
+def test_process_button_needs_only_a_file_a_sas_url_or_a_storage_blob_not_a_key():
+    assert re.search(r'function refresh\(\) \{ \$\("process"\)\.disabled = !\(file \|\| sasValue\(\) \|\| blobName\); \}', JS)
     assert '$("sasUrl").oninput = refresh' in JS
-    assert re.search(r'\$\("process"\)\.disabled = on \|\| !\(file \|\| sasValue\(\)\)', _function_body("busy"))
+    assert re.search(r'\$\("process"\)\.disabled = on \|\| !\(file \|\| sasValue\(\) \|\| blobName\)', _function_body("busy"))
     assert '$("key").value.trim() &&' not in JS
 
 
@@ -205,7 +214,7 @@ def test_a_sas_url_is_sent_as_json_to_the_same_endpoint_with_the_same_pii_query(
     assert JS.count('"application/pdf"') == 1
     assert 'detect(JSON.stringify({ url }), query, "application/json")' in JS
     assert re.search(r'"Content-Type": ctype \|\| "application/pdf"', _function_body("detect"))
-    assert JS.count('fetch("/api/detect"') == 1                                  # one endpoint, same query for both inputs
+    assert JS.count('fetch((path || "/api/detect")') == 1                       # one endpoint, same query for both inputs
     assert JS.count("buildQuery();") == 1
 
 
@@ -270,10 +279,10 @@ def test_qa_served_file_set_and_csp_are_strict():
     assert "unsafe" not in function_app._QA_CSP and "http" not in function_app._QA_CSP
 
 
-def test_function_app_has_exactly_three_routes():
+def test_function_app_has_exactly_the_expected_routes():
     from test_api import _builders
     routes = {fb.get_trigger().route for fb in _builders()}
-    assert routes == {"api/detect", "api/health", "ui"}
+    assert routes == {"api/detect", "api/health", "ui", "api/storage/files", "api/storage/detect"}
 
 
 def test_qa_page_is_served_under_the_switch_with_the_config_block_and_not_otherwise(monkeypatch):

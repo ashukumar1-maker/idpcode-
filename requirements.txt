@@ -3,3 +3,4 @@ zxing-cpp==3.2.0.post1
 opencv-python-headless==5.1.0.95
 numpy==2.5.4
 azure-functions==1.26.0
+azure-storage-blob==12.31.1

@@ -1,0 +1,15 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "python",
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "BD_PREWARM": "1",
+    "BD_ENABLE_QA_PAGE": "1",
+    "BD_ENABLE_PII": "",
+    "BD_ENABLE_URL_INPUT": "",
+    "BD_STORAGE_CONNECTION_STRING": "DefaultEndpointsProtocol=https;AccountName=<account>;AccountKey=<key>;EndpointSuffix=core.windows.net",
+    "BD_STORAGE_CONTAINER": "<container>",
+    "BD_STORAGE_PREFIX": "",
+    "BD_STORAGE_REFRESH_S": "300"
+  }
+}

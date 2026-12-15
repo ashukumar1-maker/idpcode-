@@ -1,10 +1,14 @@
-"""Azure Functions entry point (Python v2 model). Exactly three functions:
+"""Azure Functions entry point (Python v2 model). Five functions:
 
   POST /api/detect   the raw PDF as the body, or JSON {"url": "<blob SAS url>"} (function key when deployed).
                      Optional query options: pii=<ids|all> and pii_raw=true (only where BD_ENABLE_PII=1); output=json|image
                      (default json = the coordinates; image = a PNG of one page with the detected areas drawn), page=<n>
                      and dpi=<40..200> for the picture.
   GET  /api/health   anonymous liveness probe.
+  GET  /api/storage/files    function key; the PDFs in the Azure Storage container set by BD_STORAGE_* (404
+                     storage_not_configured when BD_STORAGE_CONNECTION_STRING is unset).
+  POST /api/storage/detect?name=<blob>  function key; reads that PDF from the container and answers exactly like
+                     /api/detect (same query options).
   GET  /ui           anonymous; only when BD_ENABLE_QA_PAGE=1 (otherwise 404). A static test page (qa_ui/) that holds no
                      secret: the operator pastes the function key and the browser calls POST /api/detect. The page
                      embeds the PII type list server-side. Its two assets are served by this same route:
@@ -27,9 +31,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))   # deployed pa
 from barcode_detector import SCHEMA_VERSION  # noqa: E402
 
 from barcode_detector import pii  # noqa: E402
+from barcode_detector.adapters import storage  # noqa: E402
 from barcode_detector.adapters.handler import (ImageResponse, error_body, handle_detect, handle_detect_image,  # noqa: E402
                                                to_json)
-from barcode_detector.config import Config  # noqa: E402
+from barcode_detector.config import BDError, Config  # noqa: E402
 
 logging.getLogger("barcode_detector").setLevel(logging.INFO)
 
@@ -61,13 +66,38 @@ def _image_response(image: ImageResponse) -> func.HttpResponse:
 def detect(req: func.HttpRequest) -> func.HttpResponse:
     # req.params hides repeated names; the URL keeps them, so the options are read from there (DR-005).
     query = parse_qs(urlparse(req.url).query, keep_blank_values=True)
+    return _detect_bytes(req.get_body(), req.headers.get("content-type"), query)
+
+
+def _detect_bytes(body: bytes, content_type: str | None, query: dict) -> func.HttpResponse:
     if query.get("output") == ["image"]:    # anything else (including a bad or repeated output) is validated by handle_detect
-        status, payload = handle_detect_image(req.get_body(), req.headers.get("content-type"), query=query)
+        status, payload = handle_detect_image(body, content_type, query=query)
         if isinstance(payload, ImageResponse):
             return _image_response(payload)
         return _json_response(status, payload)
-    status, payload = handle_detect(req.get_body(), req.headers.get("content-type"), query=query)
+    status, payload = handle_detect(body, content_type, query=query)
     return _json_response(status, payload)
+
+
+@app.route(route="api/storage/files", methods=["GET"])
+def storage_files(req: func.HttpRequest) -> func.HttpResponse:
+    try:
+        return _json_response(200, storage.list_pdfs())
+    except BDError as e:
+        return _json_response(e.status, error_body(e.code, e.message))
+
+
+@app.route(route="api/storage/detect", methods=["POST"])
+def storage_detect(req: func.HttpRequest) -> func.HttpResponse:
+    query = parse_qs(urlparse(req.url).query, keep_blank_values=True)
+    try:
+        names = query.get("name", [])
+        if len(names) != 1:
+            raise BDError("invalid_blob_name", "Give exactly one blob name as ?name=.", 400)
+        data = storage.download(names[0], Config.from_env().max_bytes)
+    except BDError as e:
+        return _json_response(e.status, error_body(e.code, e.message))
+    return _detect_bytes(data, "application/pdf", query)
 
 
 @app.route(route="api/health", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)

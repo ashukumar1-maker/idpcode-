@@ -110,7 +110,8 @@ def test_azure_function_entry_point():
 def test_detect_route_requires_a_function_key_and_nothing_is_anonymous_except_health_and_ui():
     azf = pytest.importorskip("azure.functions")
     levels = {fb.get_function_name(): fb.get_trigger().auth_level for fb in _builders()}
-    assert levels == {"detect": azf.AuthLevel.FUNCTION, "health": azf.AuthLevel.ANONYMOUS, "ui": azf.AuthLevel.ANONYMOUS}
+    assert levels == {"detect": azf.AuthLevel.FUNCTION, "health": azf.AuthLevel.ANONYMOUS, "ui": azf.AuthLevel.ANONYMOUS,
+                      "storage_files": azf.AuthLevel.FUNCTION, "storage_detect": azf.AuthLevel.FUNCTION}
 
 
 _BUILDERS = None
@@ -134,7 +135,7 @@ def _call(route, method, url, body=b"", headers=None):
 
 def test_the_removed_ui_and_api_routes_do_not_exist_on_the_function_host():
     routes = {fb.get_trigger().route for fb in _builders()}
-    assert routes == {"api/detect", "api/health", "ui"}
+    assert routes == {"api/detect", "api/health", "ui", "api/storage/files", "api/storage/detect"}
 
 
 def test_ui_is_not_served_unless_the_qa_page_switch_is_on(monkeypatch):

@@ -68,7 +68,7 @@ def test_modules_outside_pii_use_only_the_public_package():
 def test_runtime_dependency_lists_are_unchanged():
     assert (ROOT / "requirements.txt").read_text().split() == [
         "pypdfium2==5.15.2", "zxing-cpp==3.2.0.post1", "opencv-python-headless==5.1.0.95", "numpy==2.5.4",
-        "azure-functions==1.26.0"]
+        "azure-functions==1.26.0", "azure-storage-blob==12.31.1"]      # the storage SDK is for the Azure Storage source
     text = (ROOT / "pyproject.toml").read_text()
     deps = re.search(r"^dependencies = \[(.*?)\]", text, re.S | re.M).group(1)
     assert re.findall(r'"([^"]+)"', deps) == ["pypdfium2==5.15.2", "zxing-cpp==3.2.0.post1",

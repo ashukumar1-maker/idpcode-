@@ -1,9 +1,11 @@
 """Post-deployment smoke test: health, auth, a known synthetic barcode, a bad-input check, the output=image picture, the
 images=true page pictures, the removed routes, and PII on/off checks.
 
-    python scripts/smoke_test.py --url https://<app>.azurewebsites.net --key <function key> [--qa-page] [--pii] [--sas-url <SAS>]
+    python scripts/smoke_test.py --url https://<app>.azurewebsites.net --key <function key> [--qa-page] [--pii] [--sas-url <SAS>] [--storage]
 
-The app exposes exactly three routes: POST /api/detect, GET /api/health and GET /ui (only with BD_ENABLE_QA_PAGE=1).
+The app exposes POST /api/detect, GET /api/health, GET /ui (only with BD_ENABLE_QA_PAGE=1) and the Azure Storage routes
+GET /api/storage/files and POST /api/storage/detect (404 storage_not_configured unless BD_STORAGE_* is set; checked
+with `--storage`).
 `--qa-page` says the app has BD_ENABLE_QA_PAGE=1, so /ui and its two assets are expected; without it /ui must be 404.
 `--pii` says the app has BD_ENABLE_PII=1; without it the checks expect the PII feature to be off (400
 `pii_not_enabled`). `--sas-url` (a read-only, short-lived SAS of a SYNTHETIC PDF blob) says the app has
@@ -83,7 +85,7 @@ def pii_pdf() -> bytes:
 
 
 def run_checks(base: str, key: str, qa_page: bool = False, pii: bool = False, call=call, out=print,
-               sas_url: str | None = None) -> list[str]:
+               sas_url: str | None = None, storage: bool = False) -> list[str]:
     """Run every check, print `PASS/FAIL name` lines, return the list of failed check names.
 
     `sas_url` (optional, a read-only short-lived SAS for a SYNTHETIC blob) says the app has BD_ENABLE_URL_INPUT=1 and turns
@@ -199,6 +201,20 @@ def run_checks(base: str, key: str, qa_page: bool = False, pii: bool = False, ca
     for path in REMOVED_ROUTES:
         s, _ = call(base + path)
         check(f"removed route {path} is not served", s == 404, str(s))
+
+    # ---- Azure Storage source (only with --storage: BD_STORAGE_CONNECTION_STRING / BD_STORAGE_CONTAINER are set) ----
+    if storage:
+        s, _ = call(base + "/api/storage/files")
+        check("storage list is refused without a key", s in (401, 403), str(s))
+        s, b = call(base + "/api/storage/files", key=key)
+        files = b.get("files") if isinstance(b, dict) else None
+        check("storage list returns the PDFs of the container", s == 200 and isinstance(files, list), str(s))
+        s, b = call(base + "/api/storage/detect?name=..%2Fx.pdf", b"", key)
+        check("a bad blob name gives 400 invalid_blob_name", s == 400 and _code(b) == "invalid_blob_name", str(s))
+        if files:
+            from urllib.parse import quote
+            s, b = call(base + "/api/storage/detect?name=" + quote(files[0]["name"], safe=""), b"", key)
+            check("the newest blob is processed via /api/storage/detect", s == 200 and "pages" in b, str(s))
     out("\nALL CHECKS PASSED" if not failures else f"\n{len(failures)} CHECK(S) FAILED: {failures}")
     return failures
 
@@ -211,8 +227,10 @@ def main() -> int:
     ap.add_argument("--pii", action="store_true", help="the app has BD_ENABLE_PII=1, so expect PII detection to work")
     ap.add_argument("--sas-url", default=None, help="a read-only, short-lived SAS URL of a SYNTHETIC PDF blob; the app has "
                     "BD_ENABLE_URL_INPUT=1 and the URL-input checks run (never printed; visible in process listings)")
+    ap.add_argument("--storage", action="store_true", help="the app has BD_STORAGE_* set; check /api/storage/files and "
+                    "/api/storage/detect (processes the newest PDF of the container; use synthetic files on QA)")
     a = ap.parse_args()
-    return 1 if run_checks(a.url, a.key, a.qa_page, a.pii, sas_url=a.sas_url) else 0
+    return 1 if run_checks(a.url, a.key, a.qa_page, a.pii, sas_url=a.sas_url, storage=a.storage) else 0
 
 
 if __name__ == "__main__":

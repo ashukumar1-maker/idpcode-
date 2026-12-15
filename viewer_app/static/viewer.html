@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Barcode detector - side by side</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --line:#d8dce2; --accent:#1f6feb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px system-ui,Segoe UI,sans-serif; background:var(--bg); color:#1b1f24; height:100vh; display:flex; flex-direction:column; }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:10px 14px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0 12px 0 0; }
+  button, select, input[type=password] { font:inherit; padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; }
+  input[type=password] { cursor:text; width:230px; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  main { flex:1; display:flex; min-height:0; }
+  aside { width:260px; background:var(--card); border-right:1px solid var(--line); overflow:auto; padding:8px; }
+  aside h3 { margin:8px 4px; font-size:12px; text-transform:uppercase; color:#667; }
+  .item { padding:8px; border-radius:6px; cursor:pointer; border:1px solid transparent; word-break:break-all; }
+  .item:hover { background:#eef2f8; }
+  .item.active { background:#e3eeff; border-color:var(--accent); }
+  .item small { display:block; color:#667; }
+  .item.err small { color:#c00; }
+  .badge { float:right; font-size:11px; padding:1px 7px; border-radius:10px; color:#fff; background:#888; }
+  .badge.done { background:#1a7f37; } .badge.running { background:#bf8700; } .badge.error { background:#c00; } .badge.queued { background:#888; }
+  #status { padding:30px; font-size:16px; }
+  section { flex:1; display:flex; flex-direction:column; min-width:0; }
+  #summary { padding:8px 14px; background:var(--card); border-bottom:1px solid var(--line); }
+  #pages { flex:1; overflow:auto; padding:12px; }
+  .row { margin-bottom:18px; }
+  .row h4 { margin:0 0 6px; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .pane { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:6px; }
+  .pane b { display:block; margin-bottom:4px; font-size:12px; color:#667; }
+  .pane img { width:100%; height:auto; display:block; max-width:none; }
+  .bar { display:flex; gap:6px; align-items:center; margin-bottom:4px; font-size:12px; color:#667; }
+  .bar button { padding:1px 8px; }
+  .view { overflow:auto; max-height:80vh; cursor:grab; border:1px solid var(--line); }
+  .view.drag { cursor:grabbing; user-select:none; }
+  table { border-collapse:collapse; margin-top:6px; width:100%; font-size:12px; }
+  td, th { border:1px solid var(--line); padding:3px 6px; text-align:left; }
+  #empty { color:#667; padding:30px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Barcode detector: original vs output</h1>
+  <input id="file" type="file" accept="application/pdf" multiple hidden>
+  <button class="primary" id="pick">Choose PDF(s)</button>
+  <input id="dir" type="file" webkitdirectory multiple hidden>
+  <button class="primary" id="pickdir">Add folder</button>
+  <label>Function key <input id="key" type="password" autocomplete="off" placeholder="x-functions-key (kept in memory only)"></label>
+  <label>Render DPI <select id="dpi"></select></label>
+  <button class="primary" id="all">Process all files</button>
+  <button id="clear">Clear history</button>
+</header>
+<main>
+  <aside>
+    <h3>Azure Storage <button id="refresh" style="float:right;padding:1px 8px;text-transform:none">Refresh</button></h3>
+    <div id="storage" class="item" style="cursor:default"><small>Not loaded yet.</small></div>
+    <div id="progress" style="padding:4px;font-weight:600"></div><div id="files"></div>
+    <h3>History (this browser)</h3><div id="history"></div>
+  </aside>
+  <section>
+    <div id="summary"></div>
+    <div id="pages"><div id="empty">Paste the function key, then click a file from Azure Storage (re-listed every few minutes, or press Refresh) or add your own PDFs or a folder. Left = original page, middle = detections drawn on it, right = redacted.</div></div>
+  </section>
+</main>
+<script>
+const MAX_DPI = __MAX_DPI__, DEFAULT_DPI = __DEFAULT_DPI__;
+const $ = id => document.getElementById(id);
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+                set(k, v) { localStorage.setItem(k, JSON.stringify(v)); } };
+const results = new Map(); // name -> {status, data, error}
+let active = null;
+
+for (const d of [72, 100, 150, 200, 300].filter(d => d <= MAX_DPI)) $('dpi').add(new Option(d, d));
+$('dpi').value = store.get('viewerDpi', String(DEFAULT_DPI));
+if (!$('dpi').value) $('dpi').value = String(DEFAULT_DPI);
+$('dpi').onchange = () => store.set('viewerDpi', $('dpi').value);
+$('pick').onclick = () => $('file').click();
+$('pickdir').onclick = () => $('dir').click();
+$('dir').onchange = e => { const f = [...e.target.files]; e.target.value = ''; enqueue(f); };
+$('file').onchange = e => { const f = [...e.target.files]; e.target.value = ''; enqueue(f); };
+
+// The key is only ever sent as a header to this same site; it is not stored.
+// `file` is either a File (sent as the body) or {blob: name} for a PDF in Azure Storage (read by the server).
+async function api(path, file) {
+  const headers = {};
+  if ($('key').value) headers['x-functions-key'] = $('key').value;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 570000);
+  try {
+    let url = `${path}?dpi=${$('dpi').value}`, payload;
+    if (file.blob) url += `&blob=${encodeURIComponent(file.blob)}`;
+    else { payload = file; headers['Content-Type'] = 'application/pdf'; }
+    const res = await fetch(url, { method: 'POST', body: payload, headers, signal: ctl.signal });
+    let body = null;
+    try { body = await res.json(); } catch { /* not JSON */ }
+    if (!res.ok) {
+      const msg = body?.error?.message || (res.status === 401 ? 'The function key is missing or wrong.' : res.statusText || 'request failed');
+      throw new Error(`${res.status}: ${msg}`);
+    }
+    return body;
+  } finally { clearTimeout(timer); }
+}
+
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', async e => {
+  e.preventDefault();
+  const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const files = [];
+  const walk = async (en, path) => {
+    if (en.isFile) { const f = await new Promise(r => en.file(r)); f.dropPath = path + en.name; files.push(f); }
+    else { const rd = en.createReader(); let batch;
+      do { batch = await new Promise(r => rd.readEntries(r)); for (const c of batch) await walk(c, path + en.name + '/'); } while (batch.length); }
+  };
+  for (const en of entries) await walk(en, '');
+  enqueue(files);
+});
+
+const queue = [];
+let running = false;
+const pathOf = f => f.dropPath || f.webkitRelativePath || f.name;
+
+// Adding files only lists them; nothing is sent until a file is clicked or "Process all files" is pressed.
+function enqueue(files) {
+  for (const f of files.filter(f => /\.pdf$/i.test(f.name))) {
+    const key = pathOf(f);
+    if (!results.has(key)) results.set(key, { status: 'idle', file: f });
+  }
+  renderFiles();
+}
+
+async function pump() {
+  if (running) return;
+  running = true;
+  while (queue.length) await run(queue.shift());
+  running = false;
+}
+
+// Clicking an unprocessed file puts it at the front of the queue.
+async function request(name) {
+  const r = results.get(name);
+  if (r.status === 'idle' || r.status === 'error') {
+    results.set(name, { status: 'queued', file: r.file, queuedAt: Date.now() });
+    queue.unshift(name);
+  }
+  show(name);
+  await pump();
+}
+
+$('all').onclick = () => {
+  for (const [name, r] of results) {
+    if (r.status === 'idle' || r.status === 'error') {
+      results.set(name, { status: 'queued', file: r.file, queuedAt: Date.now() });
+      queue.push(name);
+    }
+  }
+  renderFiles();
+  pump();
+};
+$('clear').onclick = () => { store.set('history', []); renderHistory(); };
+
+async function run(name) {
+  const f = results.get(name).file;
+  results.set(name, { status: 'running', since: Date.now(), file: f });
+  renderFiles();
+  try {
+    const data = await api('/api/process', f);
+    results.set(name, { status: 'done', data, file: f });
+    const count = data.pages.reduce((n, p) => n + p.detections.length, 0);
+    const hist = store.get('history', []).filter(h => h.name !== name);
+    hist.unshift({ name, pages: data.page_count, detections: count, at: new Date().toLocaleString() });
+    store.set('history', hist.slice(0, 50));
+    renderHistory();
+    if (!active || active === name) show(name);
+  } catch (err) {
+    results.set(name, { status: 'error', error: err.message, file: f });
+    if (active === name) show(name);
+  }
+  renderFiles();
+}
+
+function renderFiles() {
+  const groups = [['Processed', r => r.status === 'done'], ['Not processed yet: click one to process it', r => r.status !== 'done']];
+  $('files').innerHTML = '';
+  for (const [title, test] of groups) {
+    const items = [...results].filter(([, r]) => test(r));
+    const h = document.createElement('h3');
+    h.textContent = `${title} (${items.length})`;
+    $('files').appendChild(h);
+    for (const [name, r] of items) {
+      const d = document.createElement('div');
+      d.className = 'item' + (name === active ? ' active' : '') + (r.status === 'error' ? ' err' : '');
+      const info = r.status === 'done' ? `${r.data.page_count} pages, ${r.data.pages.reduce((n, p) => n + p.detections.length, 0)} detections, ${r.data.elapsed_s}s`
+                 : r.status === 'error' ? r.error : r.status === 'idle' ? 'click to process' : r.status === 'running' ? `processing: ${Math.round((Date.now() - r.since) / 1000)}s` : r.status === 'queued' ? `in queue: ${Math.round((Date.now() - r.queuedAt) / 1000)}s` : r.status;
+      d.innerHTML = `<span class="badge ${r.status}">${r.status === 'done' ? 'Done' : r.status === 'running' ? 'Processing' : r.status === 'error' ? 'Failed (click to retry)' : r.status === 'queued' ? 'Queued' : 'Not processed'}</span>${esc(name)}<small>${esc(info)}</small>`;
+      d.onclick = () => request(name);
+      $('files').appendChild(d);
+    }
+  }
+  const total = results.size, done = [...results.values()].filter(r => r.status === 'done').length;
+  $('progress').textContent = total ? `${done} of ${total} processed` : '';
+}
+function renderHistory() {
+  $('history').innerHTML = store.get('history', []).map(h =>
+    `<div class="item">${esc(h.name)}<small>${h.pages} pages, ${h.detections} detections<br>${esc(h.at)}</small></div>`).join('')
+    || '<div class="item"><small>empty</small></div>';
+}
+
+// Each pane has its own zoom; the page-level scroll is separate from the pane's scroll.
+function pane(title, b64) {
+  if (!b64) return `<div class="pane"><div class="bar"><b style="margin:0">${title}</b></div><div style="padding:20px;color:#667">Page not available.</div></div>`;
+  const zooms = [100, 200, 300, 400, 500];
+  return `<div class="pane"><div class="bar"><b style="margin:0">${title}</b><span style="flex:1"></span>
+    <button onclick="zoomBy(this,-100)">-</button><span class="zl">100%</span><button onclick="zoomBy(this,100)">+</button>
+    <select onchange="zoomTo(this,+this.value)">${zooms.map(z => `<option value="${z}">${z}%</option>`).join('')}</select></div>
+    <div class="view"><img src="data:image/png;base64,${b64}"></div></div>`;
+}
+function setZoom(pane, z) {
+  z = Math.max(100, Math.min(500, z));
+  pane.querySelector('img').style.width = z + '%';
+  pane.querySelector('.zl').textContent = z + '%';
+  pane.querySelector('select').value = z;
+  pane.dataset.zoom = z;
+}
+function zoomBy(btn, d) { const p = btn.closest('.pane'); setZoom(p, (+p.dataset.zoom || 100) + d); }
+function zoomTo(sel, z) { setZoom(sel.closest('.pane'), z); }
+
+// Drag a zoomed picture to pan it.
+let panning = null;
+addEventListener('mousedown', e => {
+  const v = e.target.closest && e.target.closest('.view');
+  if (!v) return;
+  e.preventDefault();
+  panning = { v, x: e.clientX, y: e.clientY, sl: v.scrollLeft, st: v.scrollTop };
+  v.classList.add('drag');
+});
+addEventListener('mousemove', e => {
+  if (!panning) return;
+  panning.v.scrollLeft = panning.sl - (e.clientX - panning.x);
+  panning.v.scrollTop = panning.st - (e.clientY - panning.y);
+});
+addEventListener('mouseup', () => { if (panning) panning.v.classList.remove('drag'); panning = null; });
+
+function show(name) {
+  active = name;
+  renderFiles();
+  const r = results.get(name);
+  if (r.status !== 'done') {
+    const msg = { idle: 'Not processed yet.', queued: 'Waiting for the current file to finish, then this one runs.',
+                  running: 'Processing now, please wait...', error: 'Failed: ' + r.error + ' (click it again to retry)' }[r.status];
+    $('summary').textContent = name;
+    $('pages').innerHTML = '<div id="status">' + esc(msg) + '</div>';
+    return;
+  }
+  const { data } = r;
+  const red = r.redacted;
+  $('summary').innerHTML = `${esc(name)}: ${data.page_count} pages, ${data.elapsed_s}s${data.complete === false ? ' (incomplete: some pages were not processed)' : ''}
+    <button class="primary" id="redactBtn" ${r.redacting ? 'disabled' : ''} style="margin-left:12px">${r.redacting ? 'Redacting...' : red ? 'Redact again' : 'Redact this file'}</button>
+    ${red ? `<a id="dl" download="${esc(name.split('/').pop().replace(/\.pdf$/i, ''))}_redacted.pdf" href="data:application/pdf;base64,${red.pdf}" style="margin-left:8px">Download redacted PDF</a> (${red.redacted_boxes} boxes blacked out)` : ''}
+    ${r.redactError ? `<span style="color:#c00;margin-left:8px">Redaction failed: ${esc(r.redactError)}</span>` : ''}`;
+  $('redactBtn').onclick = () => redactFile(name);
+  $('pages').innerHTML = data.pages.map((p, i) => `
+    <div class="row">
+      <h4>Page ${p.page}: ${p.detections.length} detection(s)${p.status !== 'ok' ? ` (status: ${esc(p.status)})` : ''}</h4>
+      <div class="pair" style="grid-template-columns:repeat(${red ? 3 : 2}, 1fr)">
+        ${pane('Original', p.original)}
+        ${pane('Output (boxes)', p.overlay)}
+        ${red ? pane('Redacted', red.pages[i]) : ''}
+      </div>
+      ${p.detections.length ? `<table><tr><th>Type</th><th>Decoded</th><th>Source</th><th>Conf.</th><th>BBox (pt)</th></tr>
+        ${p.detections.map(d => `<tr><td>${esc(d.type)}</td><td>${d.decoded ? 'yes' : 'no'}</td><td>${esc(d.source)}</td><td>${d.confidence ?? ''}</td>
+        <td>x ${d.bbox_pt.x}, y ${d.bbox_pt.y}, w ${d.bbox_pt.width}, h ${d.bbox_pt.height}</td></tr>`).join('')}</table>` : ''}
+    </div>`).join('');
+}
+
+// Redacts only the file that is open: black boxes burned over every detection, returned as a new PDF.
+async function redactFile(name) {
+  const r = results.get(name);
+  if (!r || r.status !== 'done' || r.redacting) return;
+  r.redacting = true; r.redactError = null;
+  if (active === name) show(name);
+  try {
+    r.redacted = await api('/api/redact', r.file);
+  } catch (err) {
+    r.redactError = err.message;
+  }
+  r.redacting = false;
+  if (active === name) show(name);
+}
+
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }// ---- Azure Storage: the server lists the container; re-listed every refresh_s seconds (default 5 min) and on Refresh.
+const AZ = 'azure:';
+let refreshS = 300, nextAt = 0, listing = false, storageMsg = 'Not loaded yet.', lastAt = null;
+function renderStorage() {
+  const left = nextAt ? Math.max(0, Math.round((nextAt - Date.now()) / 1000)) : 0;
+  const n = [...results.keys()].filter(k => k.startsWith(AZ)).length;
+  $('storage').innerHTML = `<small>${esc(storageMsg)}${lastAt ? `<br>${n} PDF(s), last refreshed ${esc(lastAt)}` : ''}` +
+    `${nextAt ? `<br>next refresh in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : ''}</small>`;
+}
+async function refreshStorage() {
+  if (listing) return;
+  listing = true; $('refresh').disabled = true; storageMsg = 'Refreshing...'; renderStorage();
+  try {
+    const headers = $('key').value ? { 'x-functions-key': $('key').value } : {};
+    const res = await fetch('/api/storage/files', { headers });
+    let body = null;
+    try { body = await res.json(); } catch { /* not JSON */ }
+    if (!res.ok) throw new Error(body?.error?.message || (res.status === 401 ? 'Paste the function key, then press Refresh.' : `${res.status} ${res.statusText}`));
+    refreshS = body.refresh_s || 300;
+    const seen = new Set();
+    for (const f of body.files) {
+      const key = AZ + f.name;
+      seen.add(key);
+      const r = results.get(key);
+      if (!r) results.set(key, { status: 'idle', file: { blob: f.name, modified: f.last_modified } });
+      else if (r.file.modified !== f.last_modified && !r.redacting && r.status !== 'running' && r.status !== 'queued')
+        results.set(key, { status: 'idle', file: { blob: f.name, modified: f.last_modified } });   // changed in storage
+    }
+    for (const [key, r] of [...results]) {
+      if (key.startsWith(AZ) && !seen.has(key) && key !== active && !r.redacting && r.status !== 'running' && r.status !== 'queued') results.delete(key);
+    }
+    storageMsg = `${body.container}${body.prefix ? '/' + body.prefix : ''}${body.truncated ? ' (list truncated)' : ''}`;
+    lastAt = new Date().toLocaleTimeString();
+    renderFiles();
+  } catch (err) {
+    storageMsg = 'Could not list Azure Storage: ' + err.message;
+  } finally {
+    listing = false; $('refresh').disabled = false;
+    nextAt = Date.now() + refreshS * 1000;
+    renderStorage();
+  }
+}
+$('refresh').onclick = refreshStorage;
+$('key').addEventListener('change', refreshStorage);
+setInterval(() => { if (nextAt && Date.now() >= nextAt) refreshStorage(); else renderStorage(); }, 1000);
+refreshStorage();
+
+renderHistory();
+setInterval(() => { if ([...results.values()].some(r => r.status === 'running' || r.status === 'queued')) renderFiles(); }, 1000);
+</script>
+</body>
+</html>

@@ -45,3 +45,7 @@ junit*.xml
 
 # Sample statements (consumer PII), all sub-folders: never commit
 /Sample data/
+dist/
+
+# Local run output (may contain document data)
+out/

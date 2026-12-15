@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Barcode detector - side by side</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --line:#d8dce2; --accent:#1f6feb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px system-ui,Segoe UI,sans-serif; background:var(--bg); color:#1b1f24; height:100vh; display:flex; flex-direction:column; }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:10px 14px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0 12px 0 0; }
+  button, select { font:inherit; padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  main { flex:1; display:flex; min-height:0; }
+  aside { width:260px; background:var(--card); border-right:1px solid var(--line); overflow:auto; padding:8px; }
+  aside h3 { margin:8px 4px; font-size:12px; text-transform:uppercase; color:#667; }
+  .item { padding:8px; border-radius:6px; cursor:pointer; border:1px solid transparent; word-break:break-all; }
+  .item:hover { background:#eef2f8; }
+  .item.active { background:#e3eeff; border-color:var(--accent); }
+  .item small { display:block; color:#667; }
+  .item.err small { color:#c00; }
+  .badge { float:right; font-size:11px; padding:1px 7px; border-radius:10px; color:#fff; background:#888; }
+  .badge.done { background:#1a7f37; } .badge.running { background:#bf8700; } .badge.error { background:#c00; } .badge.queued { background:#888; }
+  #status { padding:30px; font-size:16px; }
+  section { flex:1; display:flex; flex-direction:column; min-width:0; }
+  #summary { padding:8px 14px; background:var(--card); border-bottom:1px solid var(--line); }
+  #pages { flex:1; overflow:auto; padding:12px; }
+  .row { margin-bottom:18px; }
+  .row h4 { margin:0 0 6px; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .pane { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:6px; }
+  .pane b { display:block; margin-bottom:4px; font-size:12px; color:#667; }
+  .pane img { width:100%; height:auto; display:block; max-width:none; }
+  .bar { display:flex; gap:6px; align-items:center; margin-bottom:4px; font-size:12px; color:#667; }
+  .bar button { padding:1px 8px; }
+  .view { overflow:auto; max-height:80vh; cursor:grab; border:1px solid var(--line); }
+  .view.drag { cursor:grabbing; user-select:none; }
+  table { border-collapse:collapse; margin-top:6px; width:100%; font-size:12px; }
+  td, th { border:1px solid var(--line); padding:3px 6px; text-align:left; }
+  #empty { color:#667; padding:30px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Barcode detector: original vs output</h1>
+  <input id="file" type="file" accept="application/pdf" multiple hidden>
+  <button class="primary" id="pick">Choose PDF(s)</button>
+  <input id="dir" type="file" webkitdirectory multiple hidden>
+  <button class="primary" id="pickdir">Add folder</button>
+  <span style="color:#667">(repeat to add several folders, or drag folders onto the page)</span>
+  <label>Render DPI <select id="dpi"><option>72</option><option>100</option><option>150</option><option>300</option><option>500</option><option>700</option></select></label>
+  <button class="primary" id="all">Process all files</button>
+  <button id="clear">Clear history</button>
+</header>
+<main>
+  <aside>
+    <div id="progress" style="padding:4px;font-weight:600"></div><div id="files"></div>
+    <h3>History (this browser)</h3><div id="history"></div>
+  </aside>
+  <section>
+    <div id="summary"></div>
+    <div id="pages"><div id="empty">Choose one or more PDFs. Left = original page, right = detections drawn on it.</div></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+                set(k, v) { localStorage.setItem(k, JSON.stringify(v)); } };
+const results = new Map(); // name -> {status, data, error}
+let active = null;
+
+$('dpi').value = store.get('dpi700', '700');
+$('dpi').onchange = () => store.set('dpi700', $('dpi').value);
+$('pick').onclick = () => $('file').click();
+$('pickdir').onclick = () => $('dir').click();
+$('dir').onchange = e => { const f = [...e.target.files]; e.target.value = ''; enqueue(f); };
+$('file').onchange = e => { const f = [...e.target.files]; e.target.value = ''; enqueue(f); };
+
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', async e => {
+  e.preventDefault();
+  const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const files = [];
+  const walk = async (en, path) => {
+    if (en.isFile) { const f = await new Promise(r => en.file(r)); f.dropPath = path + en.name; files.push(f); }
+    else { const rd = en.createReader(); let batch;
+      do { batch = await new Promise(r => rd.readEntries(r)); for (const c of batch) await walk(c, path + en.name + '/'); } while (batch.length); }
+  };
+  for (const en of entries) await walk(en, '');
+  enqueue(files);
+});
+
+const queue = [];
+let running = false;
+const pathOf = f => f.dropPath || f.webkitRelativePath || f.name;
+
+// Adding files only lists them; nothing is processed until a file is clicked.
+function enqueue(files) {
+  for (const f of files.filter(f => /\.pdf$/i.test(f.name))) {
+    const key = pathOf(f);
+    if (!results.has(key)) results.set(key, { status: 'idle', file: f });
+  }
+  renderFiles();
+}
+
+async function pump() {
+  if (running) return;
+  running = true;
+  while (queue.length) await run(queue.shift());
+  running = false;
+}
+
+// Clicking an unprocessed file puts it at the front of the queue.
+async function request(name) {
+  const r = results.get(name);
+  if (r.status === 'idle' || r.status === 'error') {
+    results.set(name, { status: 'queued', file: r.file, queuedAt: Date.now() });
+    queue.unshift(name);
+  }
+  show(name);
+  await pump();
+}
+
+// Queues every unprocessed file behind whatever is already waiting.
+$('all').onclick = () => {
+  for (const [name, r] of results) {
+    if (r.status === 'idle' || r.status === 'error') {
+      results.set(name, { status: 'queued', file: r.file, queuedAt: Date.now() });
+      queue.push(name);
+    }
+  }
+  renderFiles();
+  pump();
+};
+$('clear').onclick = () => { store.set('history', []); renderHistory(); };
+
+async function run(name) {
+  const f = results.get(name).file;
+  results.set(name, { status: 'running', since: Date.now(), file: f });
+  renderFiles();
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 600000);
+    const r = await fetch('/process', { method: 'POST', body: f, headers: { 'X-Dpi': $('dpi').value }, signal: ctl.signal }).finally(() => clearTimeout(timer));
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || r.statusText);
+    results.set(name, { status: 'done', data, file: f });
+    const count = data.pages.reduce((n, p) => n + p.detections.length, 0);
+    const hist = store.get('history', []).filter(h => h.name !== name);
+    hist.unshift({ name, pages: data.page_count, detections: count, at: new Date().toLocaleString() });
+    store.set('history', hist.slice(0, 50));
+    renderHistory();
+    if (!active || active === name) show(name);
+  } catch (err) {
+    results.set(name, { status: 'error', error: err.message, file: f });
+    if (active === name) show(name);
+  }
+  renderFiles();
+}
+
+function renderFiles() {
+  const groups = [['Processed', r => r.status === 'done'], ['Not processed yet: click one to process it', r => r.status !== 'done']];
+  $('files').innerHTML = '';
+  for (const [title, test] of groups) {
+    const items = [...results].filter(([, r]) => test(r));
+    const h = document.createElement('h3');
+    h.textContent = `${title} (${items.length})`;
+    $('files').appendChild(h);
+    for (const [name, r] of items) {
+      const d = document.createElement('div');
+      d.className = 'item' + (name === active ? ' active' : '') + (r.status === 'error' ? ' err' : '');
+      const info = r.status === 'done' ? `${r.data.page_count} pages, ${r.data.pages.reduce((n, p) => n + p.detections.length, 0)} detections, ${r.data.elapsed_s}s`
+                 : r.status === 'error' ? r.error : r.status === 'idle' ? 'click to process' : r.status === 'running' ? `processing: ${Math.round((Date.now() - r.since) / 1000)}s` : r.status === 'queued' ? `in queue: ${Math.round((Date.now() - r.queuedAt) / 1000)}s` : r.status;
+      d.innerHTML = `<span class="badge ${r.status}">${r.status === 'done' ? 'Done' : r.status === 'running' ? 'Processing' : r.status === 'error' ? 'Failed (click to retry)' : r.status === 'queued' ? 'Queued' : 'Not processed'}</span>${esc(name)}<small>${esc(info)}</small>`;
+      d.onclick = () => request(name);
+      $('files').appendChild(d);
+    }
+  }
+  const total = results.size, done = [...results.values()].filter(r => r.status === 'done').length;
+  $('progress').textContent = total ? `${done} of ${total} processed` : '';
+}
+function renderHistory() {
+  $('history').innerHTML = store.get('history', []).map(h =>
+    `<div class="item">${esc(h.name)}<small>${h.pages} pages, ${h.detections} detections<br>${esc(h.at)}</small></div>`).join('')
+    || '<div class="item"><small>empty</small></div>';
+}
+
+// Each pane has its own zoom; the page-level scroll is separate from the pane's scroll.
+function pane(title, b64) {
+  const zooms = [100, 200, 300, 400, 500];
+  return `<div class="pane"><div class="bar"><b style="margin:0">${title}</b><span style="flex:1"></span>
+    <button onclick="zoomBy(this,-100)">-</button><span class="zl">100%</span><button onclick="zoomBy(this,100)">+</button>
+    <select onchange="zoomTo(this,+this.value)">${zooms.map(z => `<option value="${z}">${z}%</option>`).join('')}</select></div>
+    <div class="view"><img src="data:image/png;base64,${b64}"></div></div>`;
+}
+function setZoom(pane, z) {
+  z = Math.max(100, Math.min(500, z));
+  pane.querySelector('img').style.width = z + '%';
+  pane.querySelector('.zl').textContent = z + '%';
+  pane.querySelector('select').value = z;
+  pane.dataset.zoom = z;
+}
+function zoomBy(btn, d) { const p = btn.closest('.pane'); setZoom(p, (+p.dataset.zoom || 100) + d); }
+function zoomTo(sel, z) { setZoom(sel.closest('.pane'), z); }
+
+// Drag a zoomed picture to pan it.
+let panning = null;
+addEventListener('mousedown', e => {
+  const v = e.target.closest && e.target.closest('.view');
+  if (!v) return;
+  e.preventDefault();
+  panning = { v, x: e.clientX, y: e.clientY, sl: v.scrollLeft, st: v.scrollTop };
+  v.classList.add('drag');
+});
+addEventListener('mousemove', e => {
+  if (!panning) return;
+  panning.v.scrollLeft = panning.sl - (e.clientX - panning.x);
+  panning.v.scrollTop = panning.st - (e.clientY - panning.y);
+});
+addEventListener('mouseup', () => { if (panning) panning.v.classList.remove('drag'); panning = null; });
+
+function show(name) {
+  active = name;
+  renderFiles();
+  const r = results.get(name);
+  if (r.status !== 'done') {
+    const msg = { idle: 'Not processed yet.', queued: 'Waiting for the current file to finish, then this one runs.',
+                  running: 'Processing now, please wait...', error: 'Failed: ' + r.error + ' (click it again to retry)' }[r.status];
+    $('summary').textContent = name;
+    $('pages').innerHTML = '<div id="status">' + esc(msg) + '</div>';
+    return;
+  }
+  const { data } = r;
+  const red = r.redacted;
+  $('summary').innerHTML = `${esc(name)}: ${data.page_count} pages, ${data.elapsed_s}s
+    <button class="primary" id="redactBtn" ${r.redacting ? 'disabled' : ''} style="margin-left:12px">${r.redacting ? 'Redacting...' : red ? 'Redact again' : 'Redact this file'}</button>
+    ${red ? `<a id="dl" download="${esc(name.split('/').pop().replace(/\.pdf$/i, ''))}_redacted.pdf" href="data:application/pdf;base64,${red.pdf}" style="margin-left:8px">Download redacted PDF</a> (${red.redacted_boxes} boxes blacked out)` : ''}
+    ${r.redactError ? `<span style="color:#c00;margin-left:8px">Redaction failed: ${esc(r.redactError)}</span>` : ''}`;
+  $('redactBtn').onclick = () => redactFile(name);
+  $('pages').innerHTML = data.pages.map((p, i) => `
+    <div class="row">
+      <h4>Page ${p.page}: ${p.detections.length} detection(s)</h4>
+      <div class="pair" style="grid-template-columns:repeat(${red ? 3 : 2}, 1fr)">
+        ${pane('Original', p.original)}
+        ${pane('Output (boxes)', p.overlay)}
+        ${red ? pane('Redacted', red.pages[i]) : ''}
+      </div>
+      ${p.detections.length ? `<table><tr><th>Type</th><th>Decoded</th><th>Source</th><th>Conf.</th><th>BBox (pt)</th></tr>
+        ${p.detections.map(d => `<tr><td>${esc(d.type)}</td><td>${d.decoded ? 'yes' : 'no'}</td><td>${esc(d.source)}</td><td>${d.confidence ?? ''}</td>
+        <td>x ${d.bbox_pt.x}, y ${d.bbox_pt.y}, w ${d.bbox_pt.width}, h ${d.bbox_pt.height}</td></tr>`).join('')}</table>` : ''}
+    </div>`).join('');
+}
+
+// Redacts only the file that is open: black boxes burned over every detection, returned as a new PDF.
+async function redactFile(name) {
+  const r = results.get(name);
+  if (!r || r.status !== 'done' || r.redacting) return;
+  r.redacting = true; r.redactError = null;
+  if (active === name) show(name);
+  try {
+    const res = await fetch('/redact', { method: 'POST', body: r.file, headers: { 'X-Dpi': $('dpi').value } });
+    const out = await res.json();
+    if (!res.ok) throw new Error(out.error || res.statusText);
+    r.redacted = out;
+  } catch (err) {
+    r.redactError = err.message;
+  }
+  r.redacting = false;
+  if (active === name) show(name);
+}
+
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+renderHistory();
+setInterval(() => { if ([...results.values()].some(r => r.status === 'running' || r.status === 'queued')) renderFiles(); }, 1000);
+</script>
+</body>
+</html>

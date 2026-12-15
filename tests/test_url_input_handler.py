@@ -313,7 +313,8 @@ def test_function_route_pdf_upload_is_unchanged(monkeypatch):
 
 def test_no_route_was_added_for_url_input():
     from test_api import _builders
-    assert {fb.get_trigger().route for fb in _builders()} == {"api/detect", "api/health", "ui"}
+    assert {fb.get_trigger().route for fb in _builders()} == {"api/detect", "api/health", "ui", "api/storage/files",
+                                                              "api/storage/detect"}
 
 
 # ------------------------------------------------------------------------------------- import boundary

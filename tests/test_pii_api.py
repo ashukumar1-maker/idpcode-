@@ -82,7 +82,8 @@ def test_serialisation_failure_returns_500_internal_error_with_fixed_message(mon
 # ---------------------------------------------------------------- GET /api/pii-types is gone (change-endpoints-and-render.md)
 def test_the_types_route_is_removed_and_the_type_list_is_embedded_in_the_page_instead():
     routes = {fb.get_trigger().route: fb.get_trigger().auth_level for fb in _builders()}
-    assert "api/pii-types" not in routes and set(routes) == {"api/detect", "api/health", "ui"}
+    assert "api/pii-types" not in routes and set(routes) == {"api/detect", "api/health", "ui", "api/storage/files",
+                                                             "api/storage/detect"}
     assert routes["api/detect"] == azf.AuthLevel.FUNCTION
     assert not hasattr(function_app, "pii_types")
 

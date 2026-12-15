@@ -39,8 +39,14 @@ assert r.headers["Cache-Control"] == "no-store" and r.headers["X-Content-Type-Op
 h = fn("health")(func.HttpRequest(method="GET", url="/api/health", body=b""))
 assert h.status_code == 200
 levels = {f.get_function_name(): f.get_trigger().auth_level for f in _fns}
-assert levels == {"detect": func.AuthLevel.FUNCTION, "health": func.AuthLevel.ANONYMOUS, "ui": func.AuthLevel.ANONYMOUS}, levels
-assert {f.get_trigger().route for f in _fns} == {"api/detect", "api/health", "ui"}, "the app must expose exactly three routes"
+assert levels == {"detect": func.AuthLevel.FUNCTION, "health": func.AuthLevel.ANONYMOUS, "ui": func.AuthLevel.ANONYMOUS,
+                  "storage_files": func.AuthLevel.FUNCTION, "storage_detect": func.AuthLevel.FUNCTION}, levels
+assert {f.get_trigger().route for f in _fns} == {"api/detect", "api/health", "ui", "api/storage/files", "api/storage/detect"}, \
+    "unexpected route set"
+os.environ.pop("BD_STORAGE_CONNECTION_STRING", None)
+st = fn("storage_files")(func.HttpRequest(method="GET", url="/api/storage/files", body=b""))
+assert st.status_code == 404 and json.loads(st.get_body())["error"]["code"] == "storage_not_configured", st.status_code
+import azure.storage.blob  # noqa: F401  (the storage SDK must be installable from requirements.txt)
 refused = fn("detect")(func.HttpRequest(method="POST", url="/api/detect?pii=email", body=text_pdf, headers={"content-type": "application/pdf"}))
 assert refused.status_code == 400 and json.loads(refused.get_body())["error"]["code"] == "pii_not_enabled"
 os.environ["BD_ENABLE_PII"] = "1"
@@ -88,7 +94,7 @@ assert cfg["enabled"] is True and len(cfg["types"]) == 14, "the PII type list mu
 js = route_fn("ui")(func.HttpRequest(method="GET", url="https://app.azurewebsites.net/ui?asset=qa.js", body=b"", headers={}))
 assert js.status_code == 200 and js.headers["Content-Type"].startswith("text/javascript"), "qa.js missing from the package"
 assert b'"images", "true"' in js.get_body(), "qa.js in the package does not request the page pictures"
-print("OK three-routes/detect/health/pii/image-output/page-images/url-input-off-and-guarded/ui-off/qa-page-with-embedded-types from", root)
+print("OK routes/detect/health/storage-off/pii/image-output/page-images/url-input-off-and-guarded/ui-off/qa-page-with-embedded-types from", root)
 '''
 
 
@@ -119,7 +125,8 @@ def main() -> int:
         required = ["function_app.py", "host.json", "requirements.txt", "src/barcode_detector/pipeline.py",
                     "qa_ui/qa.html", "qa_ui/qa.js", "qa_ui/qa.css", "src/barcode_detector/textlayer.py",
                     "src/barcode_detector/sensitive.py", "src/barcode_detector/adapters/handler.py",
-                    "src/barcode_detector/adapters/fetch_url.py", "src/barcode_detector/overlay.py",
+                    "src/barcode_detector/adapters/fetch_url.py", "src/barcode_detector/adapters/storage.py",
+                    "src/barcode_detector/overlay.py",
                     "src/barcode_detector/output.py"] + \
                    [f"src/barcode_detector/pii/{n}.py" for n in ("__init__", "request", "registry", "validators",
                                                                   "engine", "masking", "locate", "errors")]

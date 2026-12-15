@@ -31,6 +31,12 @@
       <input id="sasUrl" type="password" autocomplete="off" spellcheck="false" placeholder="Paste a read-only SAS URL for a PDF blob, instead of choosing a file">
     </div>
     <p id="sasHelp" class="muted">Use a read-only, short-lived SAS for a synthetic file. It is sent once to this app, is not stored, is never shown here and clears after every Process. If filled, it is used instead of the chosen file.</p>
+    <div class="step">
+      <label for="blob">Or a PDF from Azure Storage</label>
+      <select id="blob"><option value="">(none)</option></select>
+      <button type="button" id="blobRefresh">Refresh</button>
+    </div>
+    <p id="storageStatus" class="muted" role="status" aria-live="polite">Not loaded yet.</p>
   </section>
 
   <section class="card" id="configCard" data-pii-config="__PII_CONFIG__">

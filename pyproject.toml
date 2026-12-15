@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-azure = ["azure-functions==1.26.0"]
+azure = ["azure-functions==1.26.0", "azure-storage-blob==12.31.1"]
 dev = ["pytest==9.2.0", "jsonschema==4.26.0"]
 
 [tool.setuptools.packages.find]

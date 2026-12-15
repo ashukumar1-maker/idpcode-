@@ -14,13 +14,15 @@ nothing is stored. Python 3.12.
 func start                          # the API (and, with BD_ENABLE_QA_PAGE=1, the test page)
 ```
 
-The Function App has exactly **three routes**:
+The Function App has these routes:
 
 | Route | Method | Auth | Purpose |
 |---|---|---|---|
 | `/api/detect` | POST | function key | the PDF in, coordinates (JSON, default) or a picture (`?output=image`) out |
 | `/api/health` | GET | anonymous | liveness probe |
 | `/ui` | GET | anonymous | the test page; only when `BD_ENABLE_QA_PAGE=1`, otherwise 404 |
+| `/api/storage/files` | GET | function key | the PDFs in the configured Azure Storage container (404 unless `BD_STORAGE_*` is set) |
+| `/api/storage/detect?name=<blob>` | POST | function key | reads that PDF from the container; same options and answer as `/api/detect` |
 
 Nothing else is served (no `/review`, no `/static/*`, no `/api/pii-types`, no `/api/ui/*`). Local hosts (`func start`) do
 not check the function key, so locally you can leave the key empty.
@@ -46,7 +48,13 @@ verifies the deployment package; `python scripts/smoke_test.py --url ... --key .
 
 The QA app serves a key-based test page at `/ui` when `BD_ENABLE_QA_PAGE=1`: paste the function key (deployed apps only),
 choose a PDF, click Process. (`/` itself belongs to the Functions host and shows its default welcome page.) `func start`
-and the portal list exactly three concrete routes: `/api/detect`, `/api/health` and `/ui`.
+and the portal list the concrete routes above: `/api/detect`, `/api/health`, `/ui`, `/api/storage/files` and `/api/storage/detect`.
+
+**Azure Storage source (both apps).** Set `BD_STORAGE_CONNECTION_STRING`, `BD_STORAGE_CONTAINER` and optionally
+`BD_STORAGE_PREFIX` / `BD_STORAGE_REFRESH_S` (default 300 s) — see `local.settings.json.example` and
+`viewer_app/local.settings.json.example`. The `/ui` page and the side-by-side viewer (`viewer_app/`, `/viewer`) then list the
+container's PDFs, re-list them every 5 minutes while open and have a **Refresh** button; a listed PDF is processed when you pick
+it. Details, Key Vault reference and the deploy commands for both apps: [DEPLOYMENT.md](DEPLOYMENT.md).
 
 **QA page and PII.** With `BD_ENABLE_PII=1` as well, the "Configure what to detect" card lists the PII types at once: the
 server embeds the list in the page, so there is no key to enter and no extra request. The card has one checkbox per type

@@ -8,20 +8,28 @@ const NOT_ENABLED = "PII detection is not enabled on this deployment.";
 const NO_MATCH_NOTE = "No matches does not mean the document is free of personal information. Detection uses rules on the PDF text layer only; names and addresses have lower recall, and scanned pages (no text layer) are not covered.";
 const RECALL_HINT = { higher: "Higher recall (structured identifiers)", medium: "Medium recall", lower: "Lower recall (names and addresses; expect misses)" };
 const RECALL_ORDER = ["higher", "medium", "lower"];
-let file = null, result = null, timer = null;
+let file = null, result = null, timer = null, blobName = "";
 let types = [], limitations = "";
 
 const keyRejected = (status) => "The function key was rejected (" + status + "). Check the key and try again.";
 
 function sasValue() { return $("sasUrl").value.trim(); }
 function clearSas() { $("sasUrl").value = ""; }
-function refresh() { $("process").disabled = !(file || sasValue()); }
+function refresh() { $("process").disabled = !(file || sasValue() || blobName); }
 function setFile(f) {
   file = f || null;
   $("fileName").textContent = f ? f.name + "  (" + Math.max(1, Math.round(f.size / 1024)) + " KB)" : "No file chosen";
+  if (f) setBlob("");
+  refresh();
+}
+function setBlob(name) {
+  blobName = name || "";
+  $("blob").value = blobName;
+  if (blobName) setFile(null);
   refresh();
 }
 $("file").onchange = (e) => setFile(e.target.files[0]);
+$("blob").onchange = (e) => setBlob(e.target.value);
 $("sasUrl").oninput = refresh;
 document.addEventListener("dragover", (e) => e.preventDefault());
 document.addEventListener("drop", (e) => {
@@ -42,11 +50,11 @@ function buildQuery() {
   return "?" + q.toString();
 }
 
-async function detect(body, query, ctype) {
+async function detect(body, query, ctype, path) {
   const headers = { "Content-Type": ctype || "application/pdf" };
   const key = $("key").value.trim();
   if (key) headers["x-functions-key"] = key;          // local hosts do not check keys; the header is sent only when a key is typed
-  const r = await fetch("/api/detect" + (query || ""), { method: "POST", body, headers });
+  const r = await fetch((path || "/api/detect") + (query || ""), { method: "POST", body, headers });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 || r.status === 403) throw new Error(keyRejected(r.status));
   if (!r.ok) {
@@ -59,14 +67,16 @@ async function detect(body, query, ctype) {
 
 $("process").onclick = async () => {
   const url = sasValue();
-  if (!file && !url) return;
+  if (!file && !url && !blobName) return;
   const query = buildQuery();
   clearSas();                                   // a pasted SAS is used for this one request only, then gone
   busy(true); $("result").hidden = true;
   result = null;
   for (const t of ["piiTable", "table"]) { const el = $(t); if (el && el.tBodies[0]) el.tBodies[0].textContent = ""; }
   try {
-    result = await (url ? detect(JSON.stringify({ url }), query, "application/json") : detect(await file.arrayBuffer(), query));
+    result = await (url ? detect(JSON.stringify({ url }), query, "application/json")
+      : blobName ? detect(null, query + "&name=" + encodeURIComponent(blobName), null, "/api/storage/detect")
+      : detect(await file.arrayBuffer(), query));
     show();
   } catch (e) {
     $("result").hidden = false;
@@ -140,8 +150,9 @@ function withoutRaw(res) {
 }
 
 function busy(on) {
-  $("process").disabled = on || !(file || sasValue());
+  $("process").disabled = on || !(file || sasValue() || blobName);
   $("file").disabled = on;
+  $("blob").disabled = on;
   clearInterval(timer);
   if (on) {
     const t0 = Date.now();
@@ -320,3 +331,41 @@ $("download").onclick = () => {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(withoutRaw(result), null, 2)], { type: "application/json" }));
   a.download = "barcode-results.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
+
+// ---- Azure Storage: the server lists the configured container; re-listed every refresh_s seconds (default 5 min) and on Refresh.
+let refreshS = 300, nextAt = 0, listing = false, storageText = "Not loaded yet.";
+function storageStatus() {
+  const left = nextAt ? Math.max(0, Math.round((nextAt - Date.now()) / 1000)) : 0;
+  $("storageStatus").textContent = storageText + (nextAt ? "  Next refresh in " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + "." : "");
+}
+async function listStorage() {
+  if (listing) return;
+  listing = true; $("blobRefresh").disabled = true; storageText = "Refreshing..."; storageStatus();
+  try {
+    const headers = {};
+    const key = $("key").value.trim();
+    if (key) headers["x-functions-key"] = key;
+    const r = await fetch("/api/storage/files", { headers });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401 || r.status === 403) throw new Error(keyRejected(r.status));
+    if (!r.ok) throw new Error((j.error && j.error.message) || "The request failed (" + r.status + ").");
+    refreshS = j.refresh_s || 300;
+    const keep = blobName;
+    const sel = $("blob");
+    while (sel.options.length > 1) sel.remove(1);
+    for (const f of j.files) sel.add(new Option(f.name + (f.size ? "  (" + Math.max(1, Math.round(f.size / 1024)) + " KB)" : ""), f.name));
+    setBlob(j.files.some((f) => f.name === keep) ? keep : "");
+    storageText = j.files.length + " PDF(s) in " + j.container + (j.prefix ? "/" + j.prefix : "") + (j.truncated ? " (list truncated)" : "") +
+      ", last refreshed " + new Date().toLocaleTimeString() + ".";
+  } catch (e) {
+    storageText = "Could not list Azure Storage: " + e.message;
+  } finally {
+    listing = false; $("blobRefresh").disabled = false;
+    nextAt = Date.now() + refreshS * 1000;
+    storageStatus();
+  }
+}
+$("blobRefresh").onclick = listStorage;
+$("key").addEventListener("change", listStorage);
+setInterval(() => { if (nextAt && Date.now() >= nextAt) listStorage(); else storageStatus(); }, 1000);
+listStorage();

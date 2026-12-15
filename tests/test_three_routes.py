@@ -1,5 +1,6 @@
-"""The Function App exposes exactly three functions (change-endpoints-and-render.md section 1/2/4):
-POST /api/detect (function key), GET /api/health (anonymous), GET /ui (anonymous, only with BD_ENABLE_QA_PAGE=1)."""
+"""The Function App's route table (change-endpoints-and-render.md section 1/2/4, plus the Azure Storage source):
+POST /api/detect (function key), GET /api/health (anonymous), GET /ui (anonymous, only with BD_ENABLE_QA_PAGE=1),
+GET /api/storage/files and POST /api/storage/detect (function key)."""
 import html
 import json
 import re
@@ -27,13 +28,17 @@ def _config_of(html_text: str) -> dict:
 
 
 # ------------------------------------------------------------------------------------------------ route table
-def test_exactly_three_functions_with_the_expected_routes_methods_and_auth():
+def test_exactly_five_functions_with_the_expected_routes_methods_and_auth():
     fns = {fb.get_function_name(): fb.get_trigger() for fb in _builders()}
-    assert set(fns) == {"detect", "health", "ui"}
-    assert {n: t.route for n, t in fns.items()} == {"detect": "api/detect", "health": "api/health", "ui": "ui"}
+    assert set(fns) == {"detect", "health", "ui", "storage_files", "storage_detect"}
+    assert {n: t.route for n, t in fns.items()} == {"detect": "api/detect", "health": "api/health", "ui": "ui",
+                                                    "storage_files": "api/storage/files",
+                                                    "storage_detect": "api/storage/detect"}
     assert {n: sorted(getattr(m, "value", m) for m in t.methods) for n, t in fns.items()} == \
-        {"detect": ["POST"], "health": ["GET"], "ui": ["GET"]}
+        {"detect": ["POST"], "health": ["GET"], "ui": ["GET"], "storage_files": ["GET"], "storage_detect": ["POST"]}
     assert fns["detect"].auth_level == azf.AuthLevel.FUNCTION
+    assert fns["storage_files"].auth_level == azf.AuthLevel.FUNCTION
+    assert fns["storage_detect"].auth_level == azf.AuthLevel.FUNCTION
     assert fns["health"].auth_level == azf.AuthLevel.ANONYMOUS
     assert fns["ui"].auth_level == azf.AuthLevel.ANONYMOUS
 
