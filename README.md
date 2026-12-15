@@ -147,7 +147,10 @@ byte-for-byte unchanged.
       "source": "pass1" } ] } ] }
 ```
 
-- `type`: `qr`, `datamatrix`, `pdf417`, `code128`, `code39`, `ean13`, `aztec`, ... plus `other` (OCR/MICR numeric line)
+- `type`: `qr`, `datamatrix`, `pdf417`, `code128`, `code39`, `ean13`, `aztec`, ... plus `other` (OCR/MICR numeric line, or
+  with `source: "control_strip"` a print/mail control strip such as `0000001 FIS33339 C 2 ... Page 1 of 2 ... 16910000020007861101`
+  and its wrapped sub-code: pixel-tight boxes per token, found from the text layer or, on scanned pages, from the ink alone;
+  the strip text is never returned. Settings: `BD_CONTROL_STRIP`, `BD_CONTROL_STRIP_CV_FALLBACK`, `BD_CONTROL_STRIP_BOX_STYLE`)
   and `unknown` (a located symbol of undetermined type). `decoded=false` means located but unreadable.
 - Page `status`: `ok`, `error`, `not_processed` (time budget). `complete` is true only if every page is `ok` (and no page has a
   PII error). `other_lines` is `not_available` for pages without a text layer (scans): barcodes are still detected there.

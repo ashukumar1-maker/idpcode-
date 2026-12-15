@@ -10,6 +10,7 @@ import pypdfium2 as pdfium
 
 from . import SCHEMA_VERSION, pii as pii_pkg, textlayer
 from .config import BDError, Config
+from .control_strip import find_control_strip
 from .fusion import fuse
 from .geometry import Frame, bbox_dict, bbox_of, polygon_px_to_pt
 from .other_lines import find_other_lines
@@ -109,6 +110,10 @@ def process_page(pdf: pdfium.PdfDocument, index: int, cfg: Config, pii: PiiReque
                 "bbox_px": None, "decoded": False, "text": None, "text_b64": None, "confidence": 0.5,
                 "source": "textlayer"})
             detections[-1]["bbox_px"] = bbox_dict(bbox_of(detections[-1]["polygon_px"]))
+        try:
+            detections += find_control_strip(page, frame, gray, cfg, index + 1)
+        except Exception:                       # own fault domain: never lose the barcodes; no exception text logged
+            log.warning("control strip failed page=%s", index + 1)
         status, err = "ok", None
         out = {"page": index + 1, "status": status, "width_pt": round(frame.width_pt, 2),
                "height_pt": round(frame.height_pt, 2), "render_dpi": round(dpi, 2),

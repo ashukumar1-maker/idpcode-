@@ -32,6 +32,9 @@ class Config:
     other_font_patterns: tuple[str, ...] = (
         "ocr", "micr", "e13b", "cmc7", "barcode", "3of9", "3 of 9", "code39", "code128", "code 128", "c39",
     )
+    control_strip: bool = True              # print/mail control strip boxed pixel-tight (control_strip.py)
+    control_strip_cv_fallback: bool = True  # also look for the strip from ink alone when the text layer finds none
+    control_strip_box_style: str = "fields"  # "fields" = one box per token, "strip" = one box for the whole strip
     isolate: bool = True               # run detection in a killable worker process
     enable_pii: bool = False           # deployment switch for PII detection (off unless the owner turns it on)
     pii_max_page_chars: int = 200_000  # operational caps: all-or-nothing per page (limit work, never select types)
@@ -53,6 +56,8 @@ class Config:
                 values[f.name] = float(raw)
             elif f.type in ("bool", bool):
                 values[f.name] = raw.strip().lower() in ("1", "true", "yes", "on")
+            elif f.type in ("str", str):
+                values[f.name] = raw.strip().lower()
             elif f.name in ("other_font_patterns", "url_allowed_hosts"):
                 values[f.name] = tuple(p.strip().lower() for p in raw.split(",") if p.strip())
         return replace(cls(**values), **overrides)

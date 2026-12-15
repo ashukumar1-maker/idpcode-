@@ -16,7 +16,7 @@ IMAGE_CODES = ("invalid_output", "invalid_page", "invalid_dpi", "page_not_availa
 def test_deployment_md_lists_routes_options_settings_codes_and_readiness_rows():
     for t in ("GET /ui", "Azure Storage source", "BD_STORAGE_CONNECTION_STRING", "storage_not_configured", "pii=", "pii_raw", "output=image", "BD_ENABLE_PII", "BD_PII_MAX_PAGE_CHARS", "BD_PII_MAX_LINE_CHARS",
               "BD_PII_MAX_MATCHES_PER_PAGE", "x-functions-key", "Entra", "PII on Linux not verified", "synthetic",
-              "schema", "1.1", "Rollback", "counts-only", "BD_ENABLE_QA_PAGE", "36 files", "--pii", "Preview",
+              "schema", "1.1", "Rollback", "counts-only", "BD_ENABLE_QA_PAGE", "37 files", "--pii", "Preview",
               "run_ui.cmd", "/ui?asset=qa.js"):
         assert t in DEPLOY, t
     for c in CODES + IMAGE_CODES:

@@ -7,7 +7,7 @@ explicit go-ahead from the owner (the approved plan has Azure deployment out of 
 
 `function_app.py`, `host.json`, `requirements.txt`, `qa_ui/` (3 static files, served only with `BD_ENABLE_QA_PAGE=1`) and
 `src/barcode_detector/` (including the `pii/` package, `textlayer.py`, `sensitive.py`, `adapters/fetch_url.py`, and the
-image-output modules `output.py` and `overlay.py`, and `adapters/storage.py` for the Azure Storage source): 36 files in total (35 before the Azure Storage source, 33 before the image output, 32 before FR-26 added `adapters/fetch_url.py`) as measured by
+image-output modules `output.py` and `overlay.py`, `adapters/storage.py` for the Azure Storage source and `control_strip.py` for the control-strip boxes): 37 files in total (36 before the control strip, 35 before the Azure Storage source, 33 before the image output, 32 before FR-26 added `adapters/fetch_url.py`) as measured by
 `scripts/package_check.py`. `.funcignore` keeps tests, docs, the local UI (`ui/`), `schemas/`, sample data, ground-truth
 labels, `local.settings.json` and virtual environments out. Verify with
 `python scripts/package_check.py` (builds the package from a clean folder, calls the function, checks nothing else ships).
@@ -113,6 +113,9 @@ a function-key holder can make the service fetch any allow-listed blob they hold
 | `BD_DEADLINE_S` | `180` (must stay below the 230 s platform limit) |
 | `BD_MAX_PAGES` / `BD_MAX_BYTES` | `20` / `26214400` (defaults) |
 | `BD_BLIND_TILES` | unset (`1` adds a slow thorough pass for very small or faint codes) |
+| `BD_CONTROL_STRIP` | unset = on. Finds the print/mail control strip (a row spanning at least 65% of the page width that matches at least 3 of: 7-digit prefix, job code, dd/mm/yy date, "Page x of y", facility batch, 16-24 digit tracking id; rows with "Statement Date:", "facsimile" or "not an original" are skipped) and its wrapped sub-code; returns pixel-tight `other` boxes with `source: "control_strip"` and no text, which the viewer's redaction blacks out. `0` turns it off |
+| `BD_CONTROL_STRIP_CV_FALLBACK` | unset = on: when the text layer finds no strip (always on scanned pages) the strip is looked for from ink geometry alone (OpenCV, no OCR). `0` = text layer only (scanned pages then get no strip boxes) |
+| `BD_CONTROL_STRIP_BOX_STYLE` | `fields` (default, one box per token) or `strip` (one box for the row plus one for the sub-code) |
 | `BD_STORAGE_CONNECTION_STRING` | unset = Azure Storage source off. Set to a Key Vault reference holding the storage connection string |
 | `BD_STORAGE_CONTAINER` | the container with the PDFs (required when the connection string is set) |
 | `BD_STORAGE_PREFIX` | optional folder inside the container, e.g. `incoming/` |

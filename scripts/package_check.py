@@ -125,7 +125,7 @@ def main() -> int:
         required = ["function_app.py", "host.json", "requirements.txt", "src/barcode_detector/pipeline.py",
                     "qa_ui/qa.html", "qa_ui/qa.js", "qa_ui/qa.css", "src/barcode_detector/textlayer.py",
                     "src/barcode_detector/sensitive.py", "src/barcode_detector/adapters/handler.py",
-                    "src/barcode_detector/adapters/fetch_url.py", "src/barcode_detector/adapters/storage.py",
+                    "src/barcode_detector/adapters/fetch_url.py", "src/barcode_detector/adapters/storage.py", "src/barcode_detector/control_strip.py",
                     "src/barcode_detector/overlay.py",
                     "src/barcode_detector/output.py"] + \
                    [f"src/barcode_detector/pii/{n}.py" for n in ("__init__", "request", "registry", "validators",
