@@ -39,6 +39,17 @@
   table { border-collapse:collapse; margin-top:6px; width:100%; font-size:12px; }
   td, th { border:1px solid var(--line); padding:3px 6px; text-align:left; }
   #empty { color:#667; padding:30px; }
+  .edit { position:relative; width:100%; }
+  .edit img { width:100%; display:block; user-select:none; -webkit-user-drag:none; }
+  .ebox { position:absolute; box-sizing:border-box; border:2px solid #1f6feb; background:rgba(31,111,235,.12); cursor:move; }
+  .ebox.sel { border-color:#d1242f; background:rgba(209,36,47,.15); z-index:2; }
+  .ebox .h { position:absolute; width:9px; height:9px; background:#fff; border:1px solid #1b1f24; box-sizing:border-box; display:none; }
+  .ebox.sel .h, .ebox:hover .h { display:block; }
+  .h.nw { left:-5px; top:-5px; cursor:nwse-resize; } .h.se { right:-5px; bottom:-5px; cursor:nwse-resize; }
+  .h.ne { right:-5px; top:-5px; cursor:nesw-resize; } .h.sw { left:-5px; bottom:-5px; cursor:nesw-resize; }
+  .h.n { left:calc(50% - 4px); top:-5px; cursor:ns-resize; } .h.s { left:calc(50% - 4px); bottom:-5px; cursor:ns-resize; }
+  .h.w { top:calc(50% - 4px); left:-5px; cursor:ew-resize; } .h.e { top:calc(50% - 4px); right:-5px; cursor:ew-resize; }
+  #editState { color:#bf8700; margin-left:8px; }
 </style>
 </head>
 <body>
@@ -84,8 +95,8 @@ $('file').onchange = e => { const f = [...e.target.files]; e.target.value = ''; 
 
 // The key is only ever sent as a header to this same site; it is not stored.
 // `file` is either a File (sent as the body) or {blob: name} for a PDF in Azure Storage (read by the server).
-async function api(path, file) {
-  const headers = {};
+async function api(path, file, extraHeaders) {
+  const headers = { ...(extraHeaders || {}) };
   if ($('key').value) headers['x-functions-key'] = $('key').value;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 570000);
@@ -219,7 +230,7 @@ function pane(title, b64) {
 }
 function setZoom(pane, z) {
   z = Math.max(100, Math.min(500, z));
-  pane.querySelector('img').style.width = z + '%';
+  (pane.querySelector('.edit') || pane.querySelector('img')).style.width = z + '%';
   pane.querySelector('.zl').textContent = z + '%';
   pane.querySelector('select').value = z;
   pane.dataset.zoom = z;
@@ -231,7 +242,7 @@ function zoomTo(sel, z) { setZoom(sel.closest('.pane'), z); }
 let panning = null;
 addEventListener('mousedown', e => {
   const v = e.target.closest && e.target.closest('.view');
-  if (!v) return;
+  if (!v || e.target.closest('.ebox')) return;           // a box is being moved or resized, not the picture panned
   e.preventDefault();
   panning = { v, x: e.clientX, y: e.clientY, sl: v.scrollLeft, st: v.scrollTop };
   v.classList.add('drag');
@@ -256,17 +267,21 @@ function show(name) {
   }
   const { data } = r;
   const red = r.redacted;
+  if (!r.edits) initEdits(r);
   $('summary').innerHTML = `${esc(name)}: ${data.page_count} pages, ${data.elapsed_s}s${data.complete === false ? ' (incomplete: some pages were not processed)' : ''}
     <button class="primary" id="redactBtn" ${r.redacting ? 'disabled' : ''} style="margin-left:12px">${r.redacting ? 'Redacting...' : red ? 'Redact again' : 'Redact this file'}</button>
+    <button id="resetBoxes" title="Throw away your box changes and go back to the detected boxes">Reset boxes</button>
+    <span id="editState">${r.edited ? 'Boxes edited: Redact uses your boxes' : ''}</span>
     ${red ? `<a id="dl" download="${esc(name.split('/').pop().replace(/\.pdf$/i, ''))}_redacted.pdf" href="data:application/pdf;base64,${red.pdf}" style="margin-left:8px">Download redacted PDF</a> (${red.redacted_boxes} boxes blacked out)` : ''}
     ${r.redactError ? `<span style="color:#c00;margin-left:8px">Redaction failed: ${esc(r.redactError)}</span>` : ''}`;
   $('redactBtn').onclick = () => redactFile(name);
+  $('resetBoxes').onclick = () => { initEdits(r); r.edited = false; show(name); };
   $('pages').innerHTML = data.pages.map((p, i) => `
     <div class="row">
       <h4>Page ${p.page}: ${p.detections.length} detection(s)${p.status !== 'ok' ? ` (status: ${esc(p.status)})` : ''}</h4>
       <div class="pair" style="grid-template-columns:repeat(${red ? 3 : 2}, 1fr)">
         ${pane('Original', p.original)}
-        ${pane('Output (boxes)', p.overlay)}
+        ${editPane(p, i, r.edits[i])}
         ${red ? pane('Redacted', red.pages[i]) : ''}
       </div>
       ${p.detections.length ? `<table><tr><th>Type</th><th>Decoded</th><th>Source</th><th>Conf.</th><th>BBox (pt)</th></tr>
@@ -275,14 +290,15 @@ function show(name) {
     </div>`).join('');
 }
 
-// Redacts only the file that is open: black boxes burned over every detection, returned as a new PDF.
+// Redacts only the file that is open. The boxes sent are the ones in the editable pane (detections plus the same
+// 1.5 pt margin as before, moved/resized/deleted by you), so what you see is what is blacked out.
 async function redactFile(name) {
   const r = results.get(name);
   if (!r || r.status !== 'done' || r.redacting) return;
   r.redacting = true; r.redactError = null;
   if (active === name) show(name);
   try {
-    r.redacted = await api('/api/redact', r.file);
+    r.redacted = await api('/api/redact', r.file, { 'X-BD-Boxes': boxesHeader(r) });
   } catch (err) {
     r.redactError = err.message;
   }
@@ -290,7 +306,90 @@ async function redactFile(name) {
   if (active === name) show(name);
 }
 
-function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }// ---- Azure Storage: the server lists the container; re-listed every refresh_s seconds (default 5 min) and on Refresh.
+// ---- Box editor: drag a box to move it, drag one of its 8 handles to resize it, Delete/Backspace removes the
+// selected box, "Reset boxes" goes back to the detections. Boxes are kept in page points (top-left origin).
+const PAD_PT = 1.5, MIN_PT = 2;
+let boxSeq = 0, editing = null, selected = null;
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+function initEdits(r) {
+  r.edits = r.data.pages.map(p => p.detections.map(d => {
+    const W = p.width_pt || 1e9, H = p.height_pt || 1e9;
+    const x = clamp(d.bbox_pt.x - PAD_PT, 0, W), y = clamp(d.bbox_pt.y - PAD_PT, 0, H);
+    return { id: ++boxSeq, x, y, w: Math.min(d.bbox_pt.width + 2 * PAD_PT, W - x), h: Math.min(d.bbox_pt.height + 2 * PAD_PT, H - y) };
+  }));
+  selected = null;
+}
+function boxStyle(b, p) {
+  return `left:${b.x / p.width_pt * 100}%;top:${b.y / p.height_pt * 100}%;width:${b.w / p.width_pt * 100}%;height:${b.h / p.height_pt * 100}%`;
+}
+function editPane(p, i, boxes) {
+  if (!p.original || !p.width_pt || !p.height_pt) return pane('Output (boxes)', p.overlay);
+  const zooms = [100, 200, 300, 400, 500];
+  const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(h => `<span class="h ${h}" data-h="${h}"></span>`).join('');
+  return `<div class="pane"><div class="bar"><b style="margin:0" title="Drag a box to move it; drag its corner or edge handles to resize; Delete removes the selected box">Boxes (drag to move, handles to resize)</b><span style="flex:1"></span>
+    <button onclick="zoomBy(this,-100)">-</button><span class="zl">100%</span><button onclick="zoomBy(this,100)">+</button>
+    <select onchange="zoomTo(this,+this.value)">${zooms.map(z => `<option value="${z}">${z}%</option>`).join('')}</select></div>
+    <div class="view"><div class="edit" data-page="${i}"><img src="data:image/png;base64,${p.original}" draggable="false">
+    ${boxes.map(b => `<div class="ebox${selected === b.id ? ' sel' : ''}" data-id="${b.id}" style="${boxStyle(b, p)}">${handles}</div>`).join('')}
+    </div></div></div>`;
+}
+function boxesHeader(r) {
+  const s = r.edits.flatMap((boxes, i) => boxes.map(b =>
+    [r.data.pages[i].page, b.x, b.y, b.w, b.h].map(v => +(+v).toFixed(2)).join(','))).join(';');
+  return s || 'none';                                   // every box deleted: redact nothing (not the detections)
+}
+function markEdited(r) {
+  r.edited = true;
+  if ($('editState')) $('editState').textContent = 'Boxes edited: Redact uses your boxes';
+}
+addEventListener('mousedown', e => {
+  const el = e.target.closest && e.target.closest('.ebox');
+  document.querySelectorAll('.ebox.sel').forEach(x => { if (x !== el) x.classList.remove('sel'); });
+  if (!el) { if (!(e.target.closest && e.target.closest('.view'))) return; selected = null; return; }
+  e.preventDefault();
+  const r = results.get(active), wrap = el.closest('.edit'), pi = +wrap.dataset.page, p = r.data.pages[pi];
+  const b = r.edits[pi].find(x => x.id === +el.dataset.id);
+  if (!b) return;
+  selected = b.id; el.classList.add('sel');
+  editing = { el, b, p, r, mode: e.target.dataset.h || 'move', x: e.clientX, y: e.clientY, start: { ...b },
+              k: wrap.getBoundingClientRect().width / p.width_pt, moved: false };
+});
+addEventListener('mousemove', e => {
+  if (!editing) return;
+  const { start: s, p: P, mode: m, k } = editing;
+  const dx = (e.clientX - editing.x) / k, dy = (e.clientY - editing.y) / k;
+  let { x, y, w, h } = s;
+  if (m === 'move') {
+    x = clamp(s.x + dx, 0, P.width_pt - s.w);
+    y = clamp(s.y + dy, 0, P.height_pt - s.h);
+  } else {
+    if (m.includes('w')) { x = clamp(s.x + dx, 0, s.x + s.w - MIN_PT); w = s.x + s.w - x; }
+    if (m.includes('e')) { w = clamp(s.w + dx, MIN_PT, P.width_pt - s.x); }
+    if (m.includes('n')) { y = clamp(s.y + dy, 0, s.y + s.h - MIN_PT); h = s.y + s.h - y; }
+    if (m.includes('s')) { h = clamp(s.h + dy, MIN_PT, P.height_pt - s.y); }
+  }
+  Object.assign(editing.b, { x, y, w, h });
+  editing.el.style.cssText = boxStyle(editing.b, P);
+  if (!editing.moved && (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01)) { editing.moved = true; markEdited(editing.r); }
+});
+addEventListener('mouseup', () => { editing = null; });
+addEventListener('keydown', e => {
+  if (!selected || !['Delete', 'Backspace'].includes(e.key) || /input|select|textarea/i.test(e.target.tagName)) return;
+  const r = results.get(active);
+  if (!r || !r.edits) return;
+  for (const boxes of r.edits) {
+    const j = boxes.findIndex(b => b.id === selected);
+    if (j >= 0) boxes.splice(j, 1);
+  }
+  document.querySelectorAll(`.ebox[data-id="${selected}"]`).forEach(x => x.remove());
+  selected = null;
+  markEdited(r);
+  e.preventDefault();
+});
+
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+// ---- Azure Storage: the server lists the container; re-listed every refresh_s seconds (default 5 min) and on Refresh.
 const AZ = 'azure:';
 let refreshS = 300, nextAt = 0, listing = false, storageMsg = 'Not loaded yet.', lastAt = null;
 function renderStorage() {

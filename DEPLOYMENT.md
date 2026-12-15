@@ -31,6 +31,12 @@ stays on the server (never sent to the browser, never logged; blob names and con
   empty body. `/viewer` shows an "Azure Storage" panel (Refresh button, last refresh time, countdown to the next automatic refresh);
   the blobs appear in the file list and are processed when clicked or with "Process all files". A blob that changes in storage
   goes back to "Not processed"; one that is removed leaves the list. `/api/health` reports `"storage": true|false`.
+- **Box editor (viewer).** The middle pane shows the page with one editable box per detection (the detection plus the same 1.5 pt
+  margin redaction always used). Drag a box to move it, drag one of its 8 corner/edge handles to resize it, press Delete to
+  remove the selected box, "Reset boxes" goes back to the detections. "Redact this file" sends exactly these boxes in the
+  `X-BD-Boxes` header (`page,x,y,width,height;...` in points, top-left origin, at most 500; `none` = no boxes) and the server
+  burns those instead of re-running detection; without the header `/api/redact` behaves as before. A bad header is 400
+  `invalid_boxes`. Box coordinates are not document content and are not logged.
 - Names are checked (must be under the prefix, end in `.pdf`, no `..` / `\` / empty segments, at most 1024 characters) and the
   size is checked before download against `BD_MAX_BYTES`. Errors: 400 `invalid_blob_name` / `ambiguous_input` (viewer: body and
   `blob` together), 404 `storage_not_configured` / `blob_not_found`, 413 `too_large`, 502 `storage_error`, 500

@@ -4,7 +4,8 @@
   POST /api/process   function key; the raw PDF as the body, ?dpi=<72..BD_VIEWER_MAX_DPI>. Returns detections and, per
                       page, the original and the boxed picture (base64 PNG).
   POST /api/redact    function key; the raw PDF as the body, same dpi. Returns a redacted PDF (flattened pages with black
-                      boxes over every detection), a preview picture per page and the number of boxes.
+                      boxes over every detection, or over exactly the boxes in the optional X-BD-Boxes header
+                      'page,x,y,w,h;...' in points as edited in the viewer), a preview picture per page and the box count.
   GET  /api/storage/files  function key; the PDFs in the configured Azure Storage container (the page re-lists them
                       every BD_STORAGE_REFRESH_S seconds, default 300, and has a Refresh button).
   /api/process and /api/redact also take ?blob=<name> with an empty body: the PDF is then read from that container.
@@ -95,7 +96,9 @@ def process(req: func.HttpRequest) -> func.HttpResponse:
 
 @app.route(route="api/redact", methods=["POST"])
 def redact(req: func.HttpRequest) -> func.HttpResponse:
-    return _run(req, viewer_core.redact)
+    # Optional X-BD-Boxes header: the boxes as edited in the viewer ('page,x,y,w,h;...', points); absent = detections.
+    return _run(req, lambda data, dpi, cfg: viewer_core.redact(
+        data, dpi, cfg, boxes=viewer_core.parse_boxes(req.headers.get("x-bd-boxes"))))
 
 
 @app.route(route="api/storage/files", methods=["GET"])

@@ -206,7 +206,7 @@ def test_char_count_is_checked_before_get_text_range(monkeypatch):
     over_cap = len(calls)
     calls.clear()
     _run(_qr_text_page())
-    assert over_cap == 1 and len(calls) == 2           # other_lines reads once; PII reads only when under the cap
+    assert over_cap == 2 and len(calls) == 3    # other_lines and control_strip read once each; PII only when under the cap
 
 
 def test_line_over_line_cap_trips():
